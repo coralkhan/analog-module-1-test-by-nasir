@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analog Electronics Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .quiz-container {
+            transition: opacity 0.5s ease-in-out;
+        }
+        .results-container {
+            transition: opacity 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white flex items-center justify-center min-h-screen p-4">
+    <div class="w-full max-w-2xl mx-auto">
+        <!-- Quiz Container -->
+        <div id="quiz-container" class="quiz-container bg-slate-800 p-6 md:p-8 rounded-xl shadow-2xl">
+            <div class="mb-6">
+                <p class="text-sm text-blue-400 font-semibold" id="question-counter">Question 1 of 60</p>
+                <h2 class="text-2xl md:text-3xl font-bold mt-2" id="question-text">Loading question...</h2>
+            </div>
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Options will be dynamically inserted here -->
+            </div>
+            <div id="feedback-container" class="mt-6 p-4 rounded-lg bg-slate-700 hidden">
+                <h3 id="feedback-title" class="font-bold text-lg"></h3>
+                <p id="feedback-explanation" class="text-slate-300 mt-2"></p>
+            </div>
+            <button id="next-button" class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 hidden">Next Question</button>
+        </div>
+
+        <!-- Results Container -->
+        <div id="results-container" class="results-container text-center bg-slate-800 p-8 rounded-xl shadow-2xl hidden">
+            <h2 class="text-4xl font-bold text-blue-400">Quiz Complete!</h2>
+            <p class="text-xl mt-4">You have completed the comprehensive quiz.</p>
+            <p class="text-5xl font-bold mt-6" id="score-text">Your Score: 0/60</p>
+            <button id="restart-button" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105">Restart Quiz</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            // Diode Fundamentals (1-6)
+            { question: "Why is a diode considered a 'unilateral' device?", options: ["It has two terminals", "It follows Ohm's law", "It conducts current in only one direction", "It is made of silicon"], correctAnswer: "It conducts current in only one direction", explanation: "Unilateral means 'one-sided'. A diode allows current to flow easily in one direction but blocks it in the opposite direction, hence it is a unilateral device." },
+            { question: "What is the primary function of a Zener diode?", options: ["To emit light", "To amplify signals", "Voltage regulation", "To switch at high speeds"], correctAnswer: "Voltage regulation", explanation: "A Zener diode is specifically designed to operate in its reverse breakdown region, where it maintains a constant voltage, making it ideal for voltage regulation." },
+            { question: "Which diode is characterized by a lower forward voltage drop and faster switching speed?", options: ["P-N Junction Diode", "Zener Diode", "LED", "Schottky Diode"], correctAnswer: "Schottky Diode", explanation: "The Schottky Diode is known for its fast switching speed and low forward voltage drop, making it perfect for high-frequency applications." },
+            { question: "How does a Photodiode work?", options: ["It emits light when current flows", "It detects light and generates a current", "It regulates voltage", "It blocks light"], correctAnswer: "It detects light and generates a current", explanation: "A Photodiode operates opposite to an LED. It converts light energy into electrical current, making it useful as a light sensor." },
+            { question: "Under reverse bias, an ideal diode acts as a(n):", options: ["Closed switch", "Perfect conductor", "Open switch", "Resistor"], correctAnswer: "Open switch", explanation: "An ideal diode has infinite resistance when reverse-biased, completely blocking current flow, thus acting as an open switch." },
+            { question: "The Anode of a diode is its:", options: ["Positive terminal", "Negative terminal", "Neutral terminal", "Mid-point terminal"], correctAnswer: "Positive terminal", explanation: "The Anode is the positive terminal of the diode, where conventional current enters in forward bias." },
+            // P-N Junction & Biasing (7-13)
+            { question: "In an unbiased P-N junction, the region without free charge carriers is called the:", options: ["Barrier Zone", "Depletion Layer", "Neutral Zone", "Forbidden Gap"], correctAnswer: "Depletion Layer", explanation: "When a P-N junction is formed, charge carriers diffuse, creating a region depleted of mobile charge carriers known as the depletion layer." },
+            { question: "What happens to the width of the depletion layer when a diode is forward-biased?", options: ["It increases", "It remains the same", "It decreases", "It disappears completely"], correctAnswer: "It decreases", explanation: "Forward biasing applies a voltage that opposes the built-in potential barrier, pushing majority carriers towards the junction and causing the depletion layer to shrink." },
+            { question: "What happens to the potential barrier when a diode is reverse-biased?", options: ["It decreases", "It increases", "It stays the same", "It becomes zero"], correctAnswer: "It increases", explanation: "Reverse biasing pulls majority carriers away from the junction, which widens the depletion layer and increases the potential barrier, blocking current flow." },
+            { question: "The process of applying an external voltage to a diode is called:", options: ["Doping", "Biasing", "Rectifying", "Clamping"], correctAnswer: "Biasing", explanation: "Biasing is the term for applying a DC voltage across a semiconductor device to control its operation, such as making a diode conduct or block current." },
+            { question: "Which of the following is NOT an application of a P-N diode listed in your notes?", options: ["Rectifier circuits", "Digital logic gates", "Clipping and clamping circuits", "AM detectors"], correctAnswer: "Digital logic gates", explanation: "Your notes list rectifiers, clippers, clampers, and AM detectors as applications. While diodes can be used in some logic, it's not a primary application listed." },
+            { question: "What causes the initial diffusion of charge carriers when a P-N junction is formed?", options: ["An external voltage", "A magnetic field", "A concentration gradient", "High temperature"], correctAnswer: "A concentration gradient", explanation: "The high concentration of electrons in the N-region and holes in the P-region creates a gradient that causes them to naturally diffuse across the junction." },
+            { question: "The immobile ions within the depletion layer create the:", options: ["Potential barrier", "Forward current", "Semiconductor material", "Reverse current"], correctAnswer: "Potential barrier", explanation: "The uncovered positive and negative ions left behind by diffusion are fixed in the crystal lattice and create an electric field, which forms the potential barrier." },
+            // V-I Characteristics & Breakdown (14-20)
+            { question: "What is the approximate knee voltage for a standard silicon diode?", options: ["0.3V", "0.7V", "1.1V", "5V"], correctAnswer: "0.7V", explanation: "The knee voltage (or cut-in voltage) is the forward voltage at which the diode begins to conduct significantly. For silicon diodes, this value is approximately 0.7V." },
+            { question: "Avalanche breakdown in a diode is caused by:", options: ["A strong electric field breaking bonds", "Carrier multiplication through collisions", "High temperatures", "Heavy doping"], correctAnswer: "Carrier multiplication through collisions", explanation: "Avalanche breakdown occurs when minority carriers are accelerated by reverse voltage, gain enough energy to collide with atoms, and generate new electron-hole pairs, creating an 'avalanche' of current." },
+            { question: "Zener breakdown typically occurs in diodes that are:", options: ["Lightly doped", "Undoped", "Heavily doped", "Made of Germanium"], correctAnswer: "Heavily doped", explanation: "Heavy doping creates a very narrow depletion layer, allowing a strong electric field to form at lower voltages, which causes Zener breakdown." },
+            { question: "The small, nearly constant current that flows in a reverse-biased diode before breakdown is called:", options: ["Forward current", "Zener current", "Leakage current", "Eddy current"], correctAnswer: "Leakage current", explanation: "This small current, also called reverse saturation current, is due to the flow of minority charge carriers and is present in any reverse-biased diode." },
+            { question: "The V-I characteristic curve of a diode shows that it is a:", options: ["Linear device", "Bilateral device", "Non-linear device", "Passive device"], correctAnswer: "Non-linear device", explanation: "The current-voltage relationship is not a straight line, meaning the diode does not obey Ohm's Law and is therefore a non-linear device." },
+            { question: "The reverse voltage at which a diode breaks down is called:", options: ["Knee Voltage", "Forward Voltage", "Zener Voltage or Breakdown Voltage", "Barrier Potential"], correctAnswer: "Zener Voltage or Breakdown Voltage", explanation: "This is the critical reverse voltage where the diode's structure 'breaks down' and allows a large reverse current to flow." },
+            { question: "According to your notes, why is Silicon preferred over Germanium for most semiconductor devices?", options: ["It is cheaper", "It is more abundant", "It has higher temperature and current capability", "It has a lower knee voltage"], correctAnswer: "It has higher temperature and current capability", explanation: "Silicon is more robust and can handle higher temperatures and currents, making it more reliable for most applications." },
+            // Zener Diode Regulator (21-25)
+            { question: "What is the function of the series resistor (Rs) in a Zener voltage regulator circuit?", options: ["To limit the load current", "To drop the excess voltage", "To increase the input voltage", "To set the Zener current to zero"], correctAnswer: "To drop the excess voltage", explanation: "The series resistor absorbs the difference between the input voltage and the desired constant Zener voltage, protecting the Zener and the load." },
+            { question: "For a Zener diode to regulate voltage, the input voltage (Vi) must be:", options: ["Less than Vz", "Equal to Vz", "Greater than Vz", "Equal to 0V"], correctAnswer: "Greater than Vz", explanation: "The Zener diode only enters its breakdown/regulation region when the reverse voltage across it exceeds its Zener voltage (Vz)." },
+            { question: "The output voltage (Vo) of a Zener regulator is approximately equal to:", options: ["The input voltage (Vi)", "The Zener voltage (Vz)", "The voltage across the series resistor", "Zero"], correctAnswer: "The Zener voltage (Vz)", explanation: "The primary function of the regulator is to maintain a constant output voltage, which is determined by the Zener diode's specific breakdown voltage, Vz." },
+            { question: "According to KCL in a Zener circuit, the source current (Is) equals:", options: ["Iz only", "IL only", "Iz + IL", "Iz - IL"], correctAnswer: "Iz + IL", explanation: "Kirchhoff's Current Law states that the current entering a junction must equal the current leaving. The source current splits between the Zener diode (Iz) and the load (IL)." },
+            { question: "Which of these is NOT an application of a Zener diode mentioned in your notes?", options: ["Voltage regulator", "Over voltage protection", "Rectification", "Clipping circuits"], correctAnswer: "Rectification", explanation: "While a Zener behaves like a normal diode in forward bias, its primary applications (regulation, protection, clipping) are based on its unique reverse breakdown characteristic." },
+            // Half-Wave Rectifiers (26-37)
+            { question: "What is the primary purpose of a rectifier circuit?", options: ["To amplify AC voltage", "To convert AC voltage to DC voltage", "To convert DC voltage to AC voltage", "To regulate DC voltage"], correctAnswer: "To convert AC voltage to DC voltage", explanation: "Rectification is the process of converting an alternating current (AC) signal into a direct current (DC) signal, which flows in only one direction." },
+            { question: "What is the maximum theoretical efficiency of a Half-Wave Rectifier?", options: ["100%", "81.2%", "50%", "40.6%"], correctAnswer: "40.6%", explanation: "A Half-Wave Rectifier only utilizes one half of the AC input cycle, leading to a low maximum theoretical efficiency of about 40.6%." },
+            { question: "The bumpy, unwanted AC component remaining in the output of a rectifier is called:", options: ["Noise", "Distortion", "Ripple", "Bias"], correctAnswer: "Ripple", explanation: "Ripple is the residual periodic variation of the DC voltage after rectification. A lower ripple factor means a smoother DC output." },
+            { question: "What is the Ripple Factor of a Half-Wave Rectifier?", options: ["0.482", "0.812", "1.21", "1.0"], correctAnswer: "1.21", explanation: "The ripple factor of 1.21 is very high, indicating that the AC component in the output is larger than the DC component, making it a very 'bumpy' DC." },
+            { question: "What is the Peak Inverse Voltage (PIV) for a diode in an HWR with a peak input of Vm?", options: ["Vm", "2Vm", "Vm / 2", "0.7V"], correctAnswer: "Vm", explanation: "During the negative half-cycle, the diode is reverse biased and the entire peak voltage Vm appears across it. The diode must be able to withstand this." },
+            { question: "The average DC voltage (Vdc) of an HWR is given by:", options: ["Vm / 2", "Vm / π", "2Vm / π", "Vm"], correctAnswer: "Vm / π", explanation: "The average value of the half-sinusoid output over a full cycle is calculated to be the peak voltage divided by pi (approx. 3.14)." },
+            { question: "The RMS current (Irms) of an HWR is given by:", options: ["Im / 2", "Im / π", "Im / sqrt(2)", "Im"], correctAnswer: "Im / 2", explanation: "The RMS or effective value of the half-wave rectified current is calculated to be the peak current divided by 2." },
+            { question: "Which statement is a major disadvantage of the HWR?", options: ["It requires four diodes", "It has high efficiency", "It has a low transformer utilization factor", "It has a low ripple factor"], correctAnswer: "It has a low transformer utilization factor", explanation: "Because the transformer only delivers power during half of the cycle, it is not used efficiently, which is a significant drawback." },
+            { question: "The Form Factor of an HWR, defined as Irms / Idc, is:", options: ["1.11", "1.414", "1.57", "2.0"], correctAnswer: "1.57", explanation: "The Form Factor gives an indication of the waveform's shape. For an HWR, this value is (Im/2) / (Im/π) = π/2 ≈ 1.57." },
+            { question: "The Peak Factor of an HWR, defined as Im / Irms, is:", options: ["1.11", "1.414", "1.57", "2.0"], correctAnswer: "2.0", explanation: "The Peak Factor indicates the peakiness of the waveform. For an HWR, this is Im / (Im/2) = 2." },
+            { question: "An application of the HWR mentioned in your notes is:", options: ["High-power DC supplies", "AM radio signal detection", "Computer power supplies", "Solar power inverters"], correctAnswer: "AM radio signal detection", explanation: "The half-wave rectifier can be used as a simple envelope detector to demodulate AM radio signals." },
+            // Full-Wave Rectifiers (38-48)
+            { question: "How many diodes are used in a full-wave bridge rectifier?", options: ["One", "Two", "Four", "Six"], correctAnswer: "Four", explanation: "A full-wave bridge rectifier uses four diodes arranged in a bridge configuration to utilize both the positive and negative half-cycles of the AC input." },
+            { question: "What is the PIV for a diode in a bridge rectifier with a peak AC input of Vm?", options: ["Vm", "2Vm", "Vm / 2", "0.7V"], correctAnswer: "Vm", explanation: "In a bridge rectifier, the maximum reverse voltage that any non-conducting diode must withstand is equal to the peak input voltage, Vm." },
+            { question: "Which rectifier type requires a center-tapped transformer?", options: ["Half-Wave Rectifier", "Bridge Rectifier", "Full-Wave Center-Tapped Rectifier", "All full-wave rectifiers"], correctAnswer: "Full-Wave Center-Tapped Rectifier", explanation: "The Center-Tapped FWR uses a special transformer with a connection in the middle of the secondary winding to split the voltage." },
+            { question: "The ripple factor of a Full-Wave Rectifier is approximately:", options: ["1.21", "1.0", "0.482", "0.1"], correctAnswer: "0.482", explanation: "An FWR produces a smoother output than an HWR, resulting in a much lower ripple factor of 0.482." },
+            { question: "What is the maximum theoretical efficiency of a Full-Wave Rectifier?", options: ["40.6%", "50%", "81.2%", "95%"], correctAnswer: "81.2%", explanation: "By utilizing both half-cycles of the AC input, an FWR is twice as efficient as an HWR, with a maximum efficiency of 81.2%." },
+            { question: "The average DC voltage (Vdc) for an FWR is:", options: ["Vm / π", "2Vm / π", "Vm / 2", "Vm / sqrt(2)"], correctAnswer: "2Vm / π", explanation: "Because both halves of the AC wave are used, the average DC voltage is twice that of a half-wave rectifier, or 2Vm/π." },
+            { question: "What is the PIV for a diode in a center-tapped FWR with a peak secondary voltage of Vm across each half?", options: ["Vm", "2Vm", "Vm / 2", "0"], correctAnswer: "2Vm", explanation: "In a center-tapped FWR, a non-conducting diode sees the peak voltage of its own half-winding plus the peak voltage of the other half, resulting in a PIV of 2Vm." },
+            { question: "A major advantage of the bridge rectifier over the center-tapped FWR is:", options: ["It uses fewer diodes", "It has a higher efficiency", "It does not require an expensive center-tapped transformer", "It has a lower ripple factor"], correctAnswer: "It does not require an expensive center-tapped transformer", explanation: "The bridge rectifier can use a simpler, less expensive transformer, which is a significant practical advantage." },
+            { question: "In a bridge rectifier, how many diodes conduct during each half-cycle?", options: ["One", "Two", "Three", "Four"], correctAnswer: "Two", explanation: "During each half-cycle (positive or negative), a pair of two diodes conducts to steer the current in the same direction through the load." },
+            { question: "The RMS current (Irms) for an FWR is given by:", options: ["Im / 2", "Im / π", "Im / sqrt(2)", "Im"], correctAnswer: "Im / sqrt(2)", explanation: "The RMS or effective value of the full-wave rectified current is the peak current divided by the square root of 2." },
+            // Clipper and Clamper Circuits (49-60)
+            { question: "A circuit designed to cut off a portion of an input waveform is called a:", options: ["Clamper", "Clipper", "Rectifier", "Regulator"], correctAnswer: "Clipper", explanation: "A clipper circuit, also known as a limiter, is used to remove or 'clip' a portion of a signal that is above or below a certain reference level." },
+            { question: "What is the main function of a clamping circuit?", options: ["To remove a part of the signal", "To convert AC to DC", "To add a DC level to an AC signal", "To protect against over-voltage"], correctAnswer: "To add a DC level to an AC signal", explanation: "A clamper circuit adds a DC offset to a waveform, shifting its entire level up or down without changing the shape of the waveform itself." },
+            { question: "Which component is essential in a clamper circuit but not in a simple clipper circuit?", options: ["Diode", "Resistor", "Capacitor", "Inductor"], correctAnswer: "Capacitor", explanation: "A clamper circuit requires a capacitor to store charge and provide the DC offset. A basic clipper circuit can be made with just a diode and a resistor." },
+            { question: "An unbiased series positive clipper will:", options: ["Remove the positive half-cycle", "Remove the negative half-cycle", "Shift the signal up", "Shift the signal down"], correctAnswer: "Remove the positive half-cycle", explanation: "In a series positive clipper, the diode is oriented to block current during the positive half-cycle of the input, effectively removing it from the output." },
+            { question: "An unbiased shunt negative clipper will:", options: ["Remove the positive half-cycle", "Remove the negative half-cycle", "Pass the positive half-cycle and clip the negative", "Pass the negative half-cycle and clip the positive"], correctAnswer: "Pass the positive half-cycle and clip the negative", explanation: "In a shunt negative clipper, the diode is in parallel. It conducts and shorts out the negative half-cycle to ground, while not affecting the positive half-cycle." },
+            { question: "What is a 'biased' clipper?", options: ["A clipper that works better", "A clipper that uses a Zener diode", "A clipper with an external DC battery source", "A clipper that only works with DC"], correctAnswer: "A clipper with an external DC battery source", explanation: "Biasing a clipper circuit involves adding a DC voltage source to change the voltage level at which the clipping occurs." },
+            { question: "A positive clamper circuit will shift the waveform:", options: ["Downwards, clamping the positive peak to 0V", "Upwards, clamping the negative peak to 0V", "It will remove the positive part", "It will remove the negative part"], correctAnswer: "Upwards, clamping the negative peak to 0V", explanation: "A positive clamper adds a positive DC offset, shifting the entire signal upwards so that its most negative peak sits at or near 0V." },
+            { question: "For a clamper circuit to work properly, the discharging time constant (τ = RL*C) should be:", options: ["Very small compared to the signal's time period", "Equal to the signal's time period", "Very large compared to the signal's time period", "Zero"], correctAnswer: "Very large compared to the signal's time period", explanation: "The time constant must be large so the capacitor does not lose significant charge during the non-conducting cycle of the diode, thus holding the DC shift steady." },
+            { question: "Which of the following is an application of a clipper circuit?", options: ["Changing the DC level of a signal", "FM transmitters to reduce noise", "Converting AC to DC", "Storing energy"], correctAnswer: "FM transmitters to reduce noise", explanation: "Clippers can be used to limit noise spikes in signals, which is a useful application in communications systems like FM transmitters." },
+            { question: "Which of the following is an application of a clamper circuit?", options: ["Voltage multipliers", "Over-voltage protection", "Removing signal distortion", "AM Demodulation"], correctAnswer: "Removing signal distortion", explanation: "Your notes list 'remove distortions' as an application. This is often in the context of restoring a DC reference level that might have been lost in a circuit." },
+            { question: "A negative clamper will clamp the ______ peak of the input signal to a reference level.", options: ["Positive", "Negative", "Average", "RMS"], correctAnswer: "Positive", explanation: "A negative clamper adds a negative DC offset, shifting the entire signal downwards so its positive peak is clamped at or near the reference voltage (usually 0V)." },
+            { question: "In a series clipper, the diode is connected in ____ with the load. In a shunt clipper, the diode is connected in ____ with the load.", options: ["series, series", "parallel, parallel", "series, parallel", "parallel, series"], correctAnswer: "series, parallel", explanation: "The name indicates the connection. In a series clipper, the diode is in the direct path to the load. In a shunt clipper, it's in a parallel path that can divert the signal." },
+        ];
+
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+
+        const questionCounter = document.getElementById('question-counter');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const feedbackContainer = document.getElementById('feedback-container');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackExplanation = document.getElementById('feedback-explanation');
+        const nextButton = document.getElementById('next-button');
+        const quizContainer = document.getElementById('quiz-container');
+        const resultsContainer = document.getElementById('results-container');
+        const scoreText = document.getElementById('score-text');
+        const restartButton = document.getElementById('restart-button');
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= questions.length) {
+                showResults();
+                return;
+            }
+
+            // Reset state
+            feedbackContainer.classList.add('hidden');
+            nextButton.classList.add('hidden');
+            
+            const currentQuestion = questions[currentQuestionIndex];
+            questionCounter.textContent = `Question ${currentQuestionIndex + 1} of ${questions.length}`;
+            questionText.textContent = currentQuestion.question;
+
+            optionsContainer.innerHTML = '';
+            currentQuestion.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'bg-slate-700 hover:bg-slate-600 text-left p-4 rounded-lg transition-colors text-slate-200';
+                button.onclick = () => selectAnswer(button, option);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function selectAnswer(button, selectedOption) {
+            const currentQuestion = questions[currentQuestionIndex];
+            const isCorrect = selectedOption === currentQuestion.correctAnswer;
+
+            if (isCorrect) {
+                score++;
+                feedbackTitle.textContent = 'Correct!';
+                feedbackTitle.className = 'font-bold text-lg text-green-400';
+                button.className = 'bg-green-500 text-white text-left p-4 rounded-lg';
+            } else {
+                feedbackTitle.textContent = 'Incorrect!';
+                feedbackTitle.className = 'font-bold text-lg text-red-400';
+                button.className = 'bg-red-500 text-white text-left p-4 rounded-lg';
+            }
+
+            feedbackExplanation.textContent = currentQuestion.explanation;
+            feedbackContainer.classList.remove('hidden');
+
+            Array.from(optionsContainer.children).forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === currentQuestion.correctAnswer && !isCorrect) {
+                    btn.className = 'bg-green-500 text-white text-left p-4 rounded-lg';
+                }
+            });
+
+            if (currentQuestionIndex < questions.length - 1) {
+                nextButton.textContent = "Next Question";
+            } else {
+                nextButton.textContent = "Show Results";
+            }
+            nextButton.classList.remove('hidden');
+        }
+
+        function showResults() {
+            quizContainer.style.opacity = '0';
+            setTimeout(() => {
+                quizContainer.classList.add('hidden');
+                resultsContainer.classList.remove('hidden');
+                resultsContainer.style.opacity = '1';
+                scoreText.textContent = `Your Score: ${score}/${questions.length}`;
+            }, 500);
+        }
+
+        nextButton.addEventListener('click', () => {
+            currentQuestionIndex++;
+            loadQuestion();
+        });
+
+        restartButton.addEventListener('click', () => {
+            currentQuestionIndex = 0;
+            score = 0;
+            resultsContainer.style.opacity = '0';
+            setTimeout(() => {
+                resultsContainer.classList.add('hidden');
+                quizContainer.classList.remove('hidden');
+                quizContainer.style.opacity = '1';
+                loadQuestion();
+            }, 500);
+        });
+
+        // Initial load
+        loadQuestion();
+    </script>
+</body>
+</html>
+
