@@ -1,222 +1,1130 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analog Electronics Quiz</title>
+    <title>Comprehensive Electronics Study Tool</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
+        :root {
+            --bg-main: #111827; --bg-card: rgba(30, 41, 59, 0.5); --text-primary: #e5e7eb; --text-secondary: #9ca3af; --border-color: #374151;
         }
-        .quiz-container {
-            transition: opacity 0.5s ease-in-out;
+        html.light {
+            --bg-main: #f3f4f6; --bg-card: rgba(255, 255, 255, 0.7); --text-primary: #1f2937; --text-secondary: #4b5563; --border-color: #d1d5db;
         }
-        .results-container {
-            transition: opacity 0.5s ease-in-out;
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-main); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+        .app-container { position: relative; }
+        .container-view { background-color: var(--bg-card); border: 1px solid var(--border-color); transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out; width: 100%; }
+        .hidden-view { opacity: 0; transform: scale(0.98); pointer-events: none; position: absolute; top: 0; left: 0; }
+        .visible-view { opacity: 1; transform: scale(1); pointer-events: auto; position: relative; }
+        .btn-base { transition: all 0.2s ease-in-out; }
+        .btn-base:hover:not(:disabled) { transform: scale(1.05) translateY(-4px); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        .btn-base:disabled { transform: none; box-shadow: none; opacity: 0.5; cursor: not-allowed; }
+        .option-btn.selected { background-color: #4f46e5; border-color: #a5b4fc; color: white; }
+        html.light .option-btn.selected { color: white; }
+        .difficulty-btn.selected { box-shadow: 0 0 0 3px #a5b4fc; transform: scale(1.05); }
+        @keyframes gradient-animation { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        html.dark body { background: linear-gradient(-45deg, #1f2937, #111827, #374151, #1e293b); background-size: 400% 400%; animation: gradient-animation 15s ease infinite; }
+        html.light body { background: linear-gradient(-45deg, #e0e7ff, #c7d2fe, #a5b4fc, #818cf8); background-size: 400% 400%; animation: gradient-animation 20s ease infinite; }
+        #progress-bar-fill { transition: width 0.5s ease-out; }
+        #chart-tooltip { opacity: 0; position: absolute; background: rgba(30, 41, 59, 0.9); color: white; border-radius: 8px; padding: 12px; pointer-events: none; transition: all 0.2s ease-in-out; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 1px solid #475569; backdrop-filter: blur(5px); width: 300px; max-width: 300px; font-size: 0.875rem; transform: translate(-50%, calc(-100% - 15px)); z-index: 100; }
+        .ai-modal-transition { transition: all 0.3s ease-in-out; }
+        #question-image-container svg, #review-question-image-container svg { max-height: 200px; width: 100%; margin: 1rem auto; background: #f8fafc; border-radius: 0.5rem; padding: 1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
         }
+        .animate-shake { animation: shake 0.5s ease-in-out; }
+        .tts-button { cursor: pointer; transition: color 0.2s; }
+        .tts-button:hover { color: #60a5fa; }
+        .tts-button.loading { animation: pulse 1.5s infinite; color: #f59e0b; cursor: wait; }
+        .tts-button.played { color: #4ade80; cursor: default; }
     </style>
 </head>
-<body class="bg-slate-900 text-white flex items-center justify-center min-h-screen p-4">
-    <div class="w-full max-w-2xl mx-auto">
+<body>
+    <div class="absolute top-4 right-4 z-10">
+        <button id="theme-toggle" class="btn-base bg-slate-700/50 dark:bg-slate-300/50 p-2 rounded-full text-yellow-300 dark:text-slate-300">
+            <svg id="theme-icon-sun" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+            <svg id="theme-icon-moon" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+        </button>
+    </div>
+    <div class="w-full max-w-4xl mx-auto app-container">
+        <!-- Module Select Screen -->
+        <div id="module-select-container" class="container-view visible-view backdrop-blur-sm p-8 rounded-xl shadow-2xl text-center">
+            <h1 class="text-4xl font-bold text-blue-400">Electronics Study Tool</h1>
+            <p class="mt-4 text-text-secondary">Select a module to begin or view your history.</p>
+            <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-white">
+                <button onclick="selectModule('module1')" class="btn-base bg-gradient-to-r from-blue-600 to-indigo-600 p-6 rounded-lg font-semibold text-xl">Module 1<span class="block text-sm font-normal text-indigo-200 mt-1">Diodes & Circuits</span></button>
+                <button onclick="selectModule('module2')" class="btn-base bg-gradient-to-r from-teal-500 to-cyan-500 p-6 rounded-lg font-semibold text-xl">Module 2<span class="block text-sm font-normal text-cyan-200 mt-1">BJT Transistors</span></button>
+                <button onclick="selectModule('module3')" class="btn-base bg-gradient-to-r from-rose-500 to-pink-500 p-6 rounded-lg font-semibold text-xl">Module 3<span class="block text-sm font-normal text-pink-200 mt-1">Op-Amps</span></button>
+            </div>
+            <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-white">
+                <button id="study-mistakes-btn" onclick="startIncorrectReviewQuiz()" class="btn-base bg-amber-600 p-4 rounded-lg font-semibold hidden">Study Previous Mistakes</button>
+                <button id="view-history-btn" class="btn-base bg-slate-600 p-4 rounded-lg font-semibold col-span-full">View Quiz History</button>
+            </div>
+        </div>
+        
+        <!-- History Screen -->
+        <div id="history-container" class="container-view hidden-view backdrop-blur-sm p-8 rounded-xl shadow-2xl">
+            <h1 class="text-3xl font-bold text-blue-400">Quiz History</h1>
+            <div id="history-list" class="mt-6 space-y-3 max-h-96 overflow-y-auto p-2"></div>
+            <div class="mt-6 flex justify-between">
+                <button id="back-to-modules-from-history-btn" class="btn-base bg-slate-600 p-3 rounded-lg font-semibold text-white">&larr; Back to Modules</button>
+                <button id="clear-history-btn" onclick="clearHistory()" class="btn-base bg-red-700 p-3 rounded-lg font-semibold text-white">Clear History</button>
+            </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-container" class="container-view hidden-view backdrop-blur-sm p-8 rounded-xl shadow-2xl text-center">
+            <h1 id="start-title" class="text-4xl font-bold text-blue-400"></h1>
+            <p class="mt-4 text-text-secondary">Select difficulty and number of questions.</p>
+            <div id="difficulty-selector" class="mt-8 flex justify-center gap-2 flex-wrap text-white">
+                <button onclick="selectDifficulty('all')" class="btn-base difficulty-btn bg-indigo-600 p-3 rounded-lg font-semibold">All</button>
+                <button onclick="selectDifficulty('easy')" class="btn-base difficulty-btn bg-green-600 p-3 rounded-lg font-semibold">Easy</button>
+                <button onclick="selectDifficulty('medium')" class="btn-base difficulty-btn bg-yellow-600 p-3 rounded-lg font-semibold">Medium</button>
+                <button onclick="selectDifficulty('hard')" class="btn-base difficulty-btn bg-red-600 p-3 rounded-lg font-semibold">Hard</button>
+            </div>
+             <div id="question-count-selector" class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 items-center text-white">
+                <button data-count="10" onclick="startQuiz(10)" class="btn-base bg-blue-600 p-4 rounded-lg font-semibold">Quick (10)</button>
+                <button data-count="25" onclick="startQuiz(25)" class="btn-base bg-blue-600 p-4 rounded-lg font-semibold">Standard (25)</button>
+                <button id="full-test-btn" class="btn-base bg-blue-600 p-4 rounded-lg font-semibold md:col-span-2">Full Test</button>
+                <div class="md:col-span-2 bg-slate-900/50 light:bg-slate-200/50 p-4 rounded-lg flex flex-col sm:flex-row gap-4 items-center">
+                    <input type="number" id="custom-question-count" placeholder="Custom... (then press Enter)" class="bg-slate-900 light:bg-white border border-slate-600 light:border-slate-300 rounded-lg p-3 w-full text-center focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors text-text-primary" min="1">
+                    <button id="start-custom-quiz-btn" class="btn-base bg-indigo-600 p-3 rounded-lg font-semibold w-full sm:w-auto flex-shrink-0">Start Custom Quiz</button>
+                </div>
+            </div>
+            <button id="back-to-modules-from-start-btn" class="mt-6 text-slate-400 hover:text-white dark:hover:text-text-primary transition-colors">&larr; Back to Modules</button>
+        </div>
+
         <!-- Quiz Container -->
-        <div id="quiz-container" class="quiz-container bg-slate-800 p-6 md:p-8 rounded-xl shadow-2xl">
-            <div class="mb-6">
-                <p class="text-sm text-blue-400 font-semibold" id="question-counter">Question 1 of 60</p>
-                <h2 class="text-2xl md:text-3xl font-bold mt-2" id="question-text">Loading question...</h2>
+        <div id="quiz-container" class="container-view hidden-view backdrop-blur-sm p-6 md:p-8 rounded-xl shadow-2xl">
+            <div class="flex justify-between items-center text-sm text-text-secondary mb-2">
+                <span id="question-counter"></span>
+                <span id="timer" class="font-mono">00:00</span>
             </div>
-            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Options will be dynamically inserted here -->
+            <div id="progress-bar" class="w-full bg-slate-700 light:bg-slate-300 rounded-full h-2"><div id="progress-bar-fill" class="bg-blue-500 h-2 rounded-full"></div></div>
+            <div id="question-image-container" class="mt-4"></div>
+            <h2 class="text-2xl md:text-3xl font-bold mt-4" id="question-text"></h2>
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6"></div>
+            <div id="hint-container" class="mt-4 p-3 rounded-lg bg-slate-900/80 light:bg-amber-100 text-amber-300 light:text-amber-800 hidden"></div>
+            <div id="feedback-container" class="mt-6 p-4 rounded-lg bg-slate-700/80 light:bg-slate-200/80 hidden"></div>
+            
+            <div id="quiz-controls" class="mt-6 flex flex-wrap gap-4 items-center justify-between text-white">
+                <button id="hint-button" onclick="showHint()" class="btn-base bg-yellow-600 px-4 py-2 rounded-lg font-semibold text-sm">💡 Get a Hint</button>
+                <div id="confidence-controls" class="flex gap-2 hidden">
+                    <button onclick="submitAnswer('guess')" class="btn-base bg-slate-600 px-4 py-2 rounded-lg font-semibold">Submit (Guess)</button>
+                    <button onclick="submitAnswer('confident')" class="btn-base bg-green-600 px-4 py-2 rounded-lg font-semibold">Submit (Confident)</button>
+                </div>
             </div>
-            <div id="feedback-container" class="mt-6 p-4 rounded-lg bg-slate-700 hidden">
-                <h3 id="feedback-title" class="font-bold text-lg"></h3>
-                <p id="feedback-explanation" class="text-slate-300 mt-2"></p>
+            <button id="next-button" class="mt-6 w-full btn-base bg-gradient-to-r from-blue-600 to-indigo-600 font-bold py-3 px-4 rounded-lg hidden text-white"></button>
+            <div class="text-xs text-slate-500 text-center mt-4 pt-2 border-t border-slate-700/50 light:border-slate-300/50">
+                <b>Shortcuts:</b> <b>1-4</b> to select, <b>Enter</b> (Confident), <b>Space</b> (Guess), <b>Shift+Enter</b> (Next), <b>/</b> (Notes)
             </div>
-            <button id="next-button" class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 hidden">Next Question</button>
         </div>
 
         <!-- Results Container -->
-        <div id="results-container" class="results-container text-center bg-slate-800 p-8 rounded-xl shadow-2xl hidden">
-            <h2 class="text-4xl font-bold text-blue-400">Quiz Complete!</h2>
-            <p class="text-xl mt-4">You have completed the comprehensive quiz.</p>
-            <p class="text-5xl font-bold mt-6" id="score-text">Your Score: 0/60</p>
-            <button id="restart-button" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105">Restart Quiz</button>
+        <div id="results-container" class="container-view hidden-view backdrop-blur-sm p-8 rounded-xl shadow-2xl">
+            <h2 class="text-4xl font-bold text-blue-400 text-center">Quiz Complete!</h2>
+            <div class="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div class="bg-slate-700 light:bg-slate-200 p-3 rounded-lg"><p class="text-text-secondary text-sm">Score</p><p class="text-2xl font-bold" id="score-text"></p></div>
+                <div class="bg-slate-700 light:bg-slate-200 p-3 rounded-lg"><p class="text-text-secondary text-sm">Total Time</p><p class="text-2xl font-bold" id="total-time-text"></p></div>
+                <div class="bg-slate-700 light:bg-slate-200 p-3 rounded-lg"><p class="text-text-secondary text-sm">Avg. Time</p><p class="text-2xl font-bold" id="avg-time-text"></p></div>
+                <div class="bg-slate-700 light:bg-slate-200 p-3 rounded-lg"><p class="text-text-secondary text-sm">Confidence</p><p class="text-2xl font-bold" id="confidence-text"></p></div>
+            </div>
+            <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-700 light:bg-white p-4 rounded-lg relative h-80">
+                    <h3 class="font-bold text-xl mb-2 text-center">Performance Analysis</h3>
+                    <canvas id="performance-chart"></canvas>
+                    <div id="chart-tooltip"></div>
+                </div>
+                <div class="bg-slate-700 light:bg-white p-4 rounded-lg">
+                    <h3 class="font-bold text-xl mb-2 text-center">Score by Category</h3>
+                    <div id="category-scores-container" class="space-y-2 max-h-72 overflow-y-auto p-2"></div>
+                </div>
+            </div>
+            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-white">
+                 <button id="review-incorrect-button" class="btn-base w-full bg-gradient-to-r from-amber-500 to-orange-500 font-bold py-3 px-6 rounded-lg hidden">Review Incorrect</button>
+                 <button id="save-mistakes-button" onclick="saveMistakesForLater()" class="btn-base w-full bg-gradient-to-r from-yellow-500 to-amber-500 font-bold py-3 px-6 rounded-lg hidden">Study Mistakes Later</button>
+                 <button id="get-ai-analysis-button" onclick="getAiAnalysis()" class="btn-base w-full bg-gradient-to-r from-purple-500 to-violet-500 font-bold py-3 px-6 rounded-lg col-span-full">Get AI Analysis</button>
+            </div>
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-white">
+                 <button id="download-pdf-button" onclick="downloadPdfReport()" class="btn-base w-full bg-gradient-to-r from-green-500 to-emerald-500 font-bold py-3 px-6 rounded-lg">Download Report Card</button>
+                 <button id="back-to-modules-from-results-btn" class="btn-base w-full bg-gradient-to-r from-slate-600 to-slate-700 font-bold py-3 px-6 rounded-lg">Back to Modules</button>
+            </div>
+        </div>
+        
+        <!-- Review Container -->
+        <div id="review-container" class="container-view hidden-view backdrop-blur-sm p-6 md:p-8 rounded-xl shadow-2xl">
+            <div class="flex justify-between items-center">
+                <h2 class="text-2xl md:text-3xl font-bold" id="review-question-text"></h2>
+                <span id="review-progress" class="text-sm text-text-secondary font-mono"></span>
+            </div>
+            <p class="text-text-secondary text-sm mt-1" id="review-question-category"></p>
+            <div id="review-question-image-container" class="mt-4"></div>
+            <div id="review-options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6"></div>
+            <div id="review-feedback-container" class="mt-6 p-4 rounded-lg bg-slate-700 light:bg-slate-200">
+                <h3 id="review-feedback-title" class="font-bold text-lg"></h3>
+                <div id="review-feedback-explanation-wrapper" class="mt-2"></div>
+                <div id="review-notes-container" class="mt-4 hidden">
+                    <h4 class="font-bold text-md text-amber-300 light:text-amber-600">Your Notes:</h4>
+                    <p id="review-notes-text" class="mt-1 p-3 bg-slate-900/50 light:bg-slate-300/50 rounded-lg whitespace-pre-wrap"></p>
+                </div>
+            </div>
+            <div class="mt-8 flex justify-between items-center gap-4 text-white">
+                <button id="review-prev-button" class="btn-base w-1/2 bg-slate-600 font-bold py-3 px-4 rounded-lg">&larr; Previous</button>
+                <button id="review-next-button" class="btn-base w-1/2 bg-slate-600 font-bold py-3 px-4 rounded-lg">Next &rarr;</button>
+            </div>
+            <button id="back-to-results-button" class="mt-4 w-full btn-base bg-gradient-to-r from-slate-500 to-slate-600 font-bold py-3 px-4 rounded-lg text-white">Back to Results</button>
+        </div>
+
+        <!-- AI Analysis Modal -->
+        <div id="ai-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div id="ai-modal-backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm ai-modal-transition"></div>
+            <div id="ai-modal-content" class="relative border rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col ai-modal-transition bg-slate-800 border-slate-600 light:bg-slate-100 light:border-slate-300">
+                <div class="flex justify-between items-center p-4 border-b border-slate-700 light:border-slate-300">
+                    <h3 class="text-xl font-bold text-violet-400 light:text-violet-600 flex items-center">
+                        <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.636-6.364l.707.707M19.071 19.071l-.707-.707M4.929 4.929l.707.707"></path></svg>
+                        AI Performance Analysis
+                    </h3>
+                    <button id="ai-modal-close" class="text-slate-400 hover:text-white light:text-slate-600 light:hover:text-black text-3xl leading-none">&times;</button>
+                </div>
+                <div id="ai-analysis-content" class="p-6 overflow-y-auto space-y-4 text-text-secondary light:text-text-primary"></div>
+            </div>
         </div>
     </div>
+<script>
+    // --- DATA ---
+    const allQuestions = {
+        module1: [
+            // 5 Easy
+            { question: "Why is a diode called a 'unilateral' device?", options: ["It has two terminals.", "It follows Ohm's law.", "It conducts current in only one direction.", "It is made of silicon."], correctAnswer: "It conducts current in only one direction.", explanation: "The term unilateral means 'one-sided', referring to its property of allowing current to flow easily in only one direction.", category: "Diode Fundamentals", difficulty: "easy", hint: "Think about what 'uni' means, as in unicycle.", resourceLink: "https://en.wikipedia.org/wiki/Diode" },
+            { question: "What is the typical forward voltage drop for a standard silicon diode?", options: ["0.3V", "0.7V", "1.1V", "5V"], correctAnswer: "0.7V", explanation: "A silicon diode requires approximately 0.7V of forward bias to begin conducting significantly. This is also called the knee or cut-in voltage.", category: "V-I Characteristics", difficulty: "easy", hint: "It's a very common value used in introductory circuit analysis.", resourceLink: "https://en.wikipedia.org/wiki/Forward_bias" },
+            { question: "Which terminal of a diode is marked by a band or stripe?", options: ["Anode", "Cathode", "Gate", "Source"], correctAnswer: "Cathode", explanation: "The band on a diode's body marks the cathode, which is the negative terminal. Current flows from anode to cathode.", category: "Diode Fundamentals", difficulty: "easy", hint: "The stripe indicates the side that conventional current flows *out* of.", resourceLink: "https://www.fluke.com/en-us/learn/blog/digital-multimeters/how-to-test-diodes" },
+            { question: "A half-wave rectifier uses how many diodes?", options: ["One", "Two", "Four", "None"], correctAnswer: "One", explanation: "The simplest rectifier, a half-wave rectifier, uses a single diode to block one half of the AC cycle, allowing only the other half to pass.", category: "Rectifiers", difficulty: "easy", hint: "It only rectifies half of the AC wave.", resourceLink: "https://en.wikipedia.org/wiki/Rectifier#Half-wave_rectification" },
+            { question: "What is the primary purpose of a Zener diode?", options: ["To amplify signals", "To emit light", "To maintain a constant voltage", "To block AC current"], correctAnswer: "To maintain a constant voltage", explanation: "Zener diodes are designed to operate in reverse breakdown, maintaining a stable voltage across them, making them ideal for voltage regulation.", category: "Special Diodes", difficulty: "easy", hint: "They are often used in power supply circuits to create a reference voltage.", resourceLink: "https://en.wikipedia.org/wiki/Zener_diode" },
+            // 5 Medium
+            { question: "In a full-wave bridge rectifier, what is the peak output voltage if the transformer secondary has a peak voltage of 10V?", options: ["10V", "9.3V", "8.6V", "5V"], correctAnswer: "8.6V", explanation: "A bridge rectifier has two diodes conducting at any time. The peak output voltage is the peak input voltage minus the voltage drop across these two diodes (10V - 2 * 0.7V = 8.6V).", category: "Rectifiers", difficulty: "medium", hint: "Remember to account for the forward voltage drop of the conducting diodes.", resourceLink: "https://en.wikipedia.org/wiki/Diode_bridge" },
+            { question: "What is the purpose of a filter capacitor in a rectifier circuit?", options: ["To block DC", "To increase the peak voltage", "To smooth the pulsating DC output", "To limit the current"], correctAnswer: "To smooth the pulsating DC output", explanation: "The capacitor charges up to the peak voltage and then slowly discharges, filling in the gaps between the rectified peaks and reducing the voltage ripple.", category: "Filters", difficulty: "medium", hint: "It helps turn a bumpy DC signal into a more stable, level one.", resourceLink: "https://en.wikipedia.org/wiki/Rectifier#Rectifier_output_smoothing" },
+            { question: "Zener breakdown is caused by:", options: ["High-energy carrier collisions", "High temperature", "A strong electric field across a narrow depletion region", "Light striking the junction"], correctAnswer: "A strong electric field across a narrow depletion region", explanation: "In heavily doped Zener diodes, the depletion region is very thin. The reverse voltage creates a strong electric field that is intense enough to pull electrons directly from their atomic bonds (quantum tunneling).", category: "Breakdown Mechanisms", difficulty: "medium", hint: "This mechanism dominates in diodes with breakdown voltages below about 5.5V.", resourceLink: "https://en.wikipedia.org/wiki/Zener_effect" },
+            { question: "A 'clamper' circuit is used to:", options: ["Remove a portion of a signal", "Add a DC level to an AC signal", "Convert AC to DC", "Limit the signal's amplitude"], correctAnswer: "Add a DC level to an AC signal", explanation: "A clamper, or DC restorer, shifts the entire waveform up or down so that its peak (or valley) is at a specific DC level, without changing the shape of the waveform itself.", category: "Clippers & Clampers", difficulty: "medium", hint: "It 'clamps' either the top or bottom of the waveform to a reference voltage.", resourceLink: "https://en.wikipedia.org/wiki/Clamper_(electronics)" },
+            { question: "What does PIV stand for in the context of diodes?", options: ["Positive Input Voltage", "Peak Inverse Voltage", "Power Input Value", "Potential Ionization Voltage"], correctAnswer: "Peak Inverse Voltage", explanation: "PIV is the maximum reverse voltage a diode can withstand without breaking down. Exceeding this rating can permanently damage the diode.", category: "V-I Characteristics", difficulty: "medium", hint: "It's a critical rating for diodes used in AC circuits.", resourceLink: "https://en.wikipedia.org/wiki/Peak_inverse_voltage" },
+            // 5 Hard
+            { question: "Avalanche breakdown is a result of:", options: ["Quantum tunneling of electrons", "Charge carriers colliding and creating more carriers.", "The diode overheating due to forward current", "The junction being too lightly doped"], correctAnswer: "Charge carriers colliding and creating more carriers.", explanation: "In Avalanche breakdown, the reverse electric field accelerates free carriers. These carriers gain enough kinetic energy to collide with atoms and knock loose new electron-hole pairs, creating a chain reaction or 'avalanche' of current.", category: "Breakdown Mechanisms", difficulty: "hard", hint: "It's a chain reaction of collisions, dominant in diodes with breakdown voltages above ~5.5V.", resourceLink: "https://en.wikipedia.org/wiki/Avalanche_breakdown" },
+            { question: "In a capacitor filter circuit, a smaller 'ripple factor' indicates:", options: ["A less effective filter", "A more effective filter", "A higher peak output voltage", "A lower DC output voltage"], correctAnswer: "A more effective filter", explanation: "The ripple factor is a measure of the remaining AC component on the DC output. A smaller value means the output is smoother and closer to pure DC, hence the filter is more effective.", category: "Filters", difficulty: "hard", hint: "Lower ripple is generally the goal of a good power supply filter.", resourceLink: "https://en.wikipedia.org/wiki/Ripple_(electrical)" },
+            { question: "A varactor diode's capacitance varies with:", options: ["Forward current", "Temperature", "Reverse-bias voltage", "The frequency of the applied signal"], correctAnswer: "Reverse-bias voltage", explanation: "A varactor (or varicap) diode is designed to act as a voltage-controlled capacitor. Increasing the reverse bias widens the depletion region, which decreases the junction capacitance.", category: "Special Diodes", difficulty: "hard", hint: "Its primary use is in frequency tuning circuits, like in radio receivers.", resourceLink: "https://en.wikipedia.org/wiki/Varicap" },
+            { question: "What is 'reverse recovery time' in a diode?", options: ["The time it takes to heat up", "The time it takes for the forward voltage to stabilize", "The time it takes to stop conducting when switched from forward to reverse bias", "The time it takes for the diode to fail under reverse bias"], correctAnswer: "The time it takes to stop conducting when switched from forward to reverse bias", explanation: "When a diode is switched off, it momentarily conducts in reverse as the stored charge carriers are cleared from the junction. This time is the reverse recovery time (Trr) and is critical in high-frequency applications.", category: "V-I Characteristics", difficulty: "hard", hint: "This property makes standard diodes unsuitable for very high-speed switching circuits.", resourceLink: "https://en.wikipedia.org/wiki/Reverse_recovery_time" },
+            { question: "A positive clamper circuit with a 2V reference will:", options: ["Shift the waveform up by 2V", "Clamp the positive peak to +2V", "Clamp the negative peak to +2V", "Cut off any part of the signal above 2V"], correctAnswer: "Clamp the negative peak to +2V", explanation: "A positive clamper shifts the waveform upwards. It clamps the most negative part of the signal to the reference voltage, which in this case is +2V. The entire waveform is shifted up so that its minimum value is 2V.", category: "Clippers & Clampers", difficulty: "hard", hint: "The name 'positive clamper' refers to the direction it shifts the signal, not which peak it clamps.", resourceLink: "https://www.electronics-tutorials.ws/diode/diode-clamping-circuits.html" }
+        ],
+        module2: [
+            // 5 Easy
+            { question: "What are the three terminals of a Bipolar Junction Transistor (BJT)?", options: ["Gate, Source, Drain", "Anode, Cathode, Gate", "Base, Collector, Emitter", "Input, Output, Ground"], correctAnswer: "Base, Collector, Emitter", explanation: "A BJT has three terminals: the Base, which controls the transistor's operation; the Collector; and the Emitter.", category: "BJT Fundamentals", difficulty: "easy", hint: "These three layers form the two P-N junctions of the transistor.", resourceLink: "https://en.wikipedia.org/wiki/Bipolar_junction_transistor" },
+            { question: "For a BJT to operate as an amplifier, the base-emitter junction must be:", options: ["Reverse-biased", "Forward-biased", "Not connected", "Shorted"], correctAnswer: "Forward-biased", explanation: "In the active region (for amplification), the base-emitter (BE) junction is forward-biased to allow a small base current, while the collector-base (CB) junction is reverse-biased.", category: "BJT Operation", difficulty: "easy", hint: "This allows the base to control a much larger current flow between collector and emitter.", resourceLink: "https://www.electronics-tutorials.ws/transistor/tran_2.html" },
+            { question: "The relationship I_E = I_B + I_C is known as:", options: ["Ohm's Law", "Thevenin's Theorem", "Kirchhoff's Current Law for a transistor", "The Shockley Equation"], correctAnswer: "Kirchhoff's Current Law for a transistor", explanation: "This fundamental equation states that the total current leaving the emitter is the sum of the current entering the base and the current entering the collector.", category: "BJT Fundamentals", difficulty: "easy", hint: "It describes how current flows into and out of the device.", resourceLink: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/bipolar-junction-transistor-bjt-as-a-switch/" },
+            { question: "In which region does a BJT act like a closed switch?", options: ["Active", "Cut-off", "Saturation", "Breakdown"], correctAnswer: "Saturation", explanation: "In the saturation region, both the base-emitter and collector-base junctions are forward-biased, allowing maximum current to flow from collector to emitter with a very low voltage drop, much like a closed switch.", category: "BJT Operation", difficulty: "easy", hint: "Think of it as the 'fully on' state.", resourceLink: "https://en.wikipedia.org/wiki/Bipolar_junction_transistor#Regions_of_operation" },
+            { question: "The current gain 'beta' (β) is the ratio of:", options: ["I_B / I_C", "I_C / I_E", "I_C / I_B", "I_E / I_B"], correctAnswer: "I_C / I_B", explanation: "Beta (β), also known as h_FE, is the DC current gain in a common-emitter configuration. It represents how much the collector current is amplified relative to the base current.", category: "BJT Configurations", difficulty: "easy", hint: "It's a measure of the transistor's amplifying ability.", resourceLink: "https://en.wikipedia.org/wiki/Common_emitter" },
+            // 5 Medium
+            { question: "What is the primary advantage of a voltage-divider bias circuit?", options: ["It is the simplest to build", "It has the highest current gain", "Its operating point is very stable against changes in β", "It uses the fewest resistors"], correctAnswer: "Its operating point is very stable against changes in β", explanation: "Voltage-divider bias provides a stable Q-point because the base voltage is primarily determined by the resistor divider, making it largely independent of the transistor's beta, which can vary with temperature and between devices.", category: "Biasing Circuits", difficulty: "medium", hint: "Stability of the Q-point is crucial for reliable amplifier performance.", resourceLink: "https://www.electronics-tutorials.ws/transistor/transistor-biasing.html" },
+            { question: "The 'Early Effect' in a BJT causes the collector current to:", options: ["Decrease as V_CE increases", "Increase slightly as V_CE increases", "Remain perfectly constant as V_CE increases", "Drop to zero suddenly"], correctAnswer: "Increase slightly as V_CE increases", explanation: "As the reverse bias V_CE increases, the collector-base depletion region widens, reducing the effective base width. This causes the collector current to increase slightly, giving the output characteristic curves a slight upward slope.", category: "BJT Characteristics", difficulty: "medium", hint: "This effect is also called base-width modulation.", resourceLink: "https://en.wikipedia.org/wiki/Early_effect" },
+            { question: "Which BJT configuration is known as an 'emitter follower' and has a voltage gain of approximately 1?", options: ["Common Emitter", "Common Base", "Common Collector", "Common Gate"], correctAnswer: "Common Collector", explanation: "The common collector (or emitter follower) configuration has a high input impedance, low output impedance, and a voltage gain close to unity. It is used as a buffer to match high-impedance sources to low-impedance loads.", category: "BJT Configurations", difficulty: "medium", hint: "The output voltage at the emitter 'follows' the input voltage at the base.", resourceLink: "https://en.wikipedia.org/wiki/Common_collector" },
+            { question: "When drawing a DC load line for a BJT amplifier, the two endpoints represent:", options: ["Minimum and maximum gain", "Cut-off and saturation", "Input and output impedance", "Forward and reverse bias"], correctAnswer: "Cut-off and saturation", explanation: "The DC load line is a graph of all possible V_CE and I_C combinations. The y-intercept represents saturation (V_CE = 0), and the x-intercept represents cut-off (I_C = 0).", category: "Amplifier Analysis", difficulty: "medium", hint: "The Q-point (operating point) must lie somewhere on this line.", resourceLink: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/biasing-calculations/" },
+            { question: "What is thermal runaway in a BJT?", options: ["The transistor operating more efficiently at high temperatures", "A stable condition where temperature is regulated", "An unstable cycle where increasing temperature causes increasing current, which further increases temperature", "The time it takes for a transistor to cool down"], correctAnswer: "An unstable cycle where increasing temperature causes increasing current, which further increases temperature", explanation: "As a BJT heats up, its collector current increases. If this increased current causes more power dissipation and further heating, a destructive positive feedback loop called thermal runaway can occur.", category: "BJT Characteristics", difficulty: "medium", hint: "Emitter resistors are often used to help prevent this condition.", resourceLink: "https://en.wikipedia.org/wiki/Thermal_runaway" },
+            // 5 Hard
+            { question: "A Class B amplifier is characterized by:", options: ["Conducting for the full 360° of the input cycle", "Conducting for 180° of the input cycle", "High fidelity but very low efficiency", "Being biased at the center of the load line"], correctAnswer: "Conducting for 180° of the input cycle", explanation: "Class B amplifiers are biased at cut-off, so each transistor only conducts for half of the input cycle. This improves efficiency over Class A but can introduce 'crossover distortion'.", category: "Amplifier Classes", difficulty: "hard", hint: "You typically need two transistors (a push-pull pair) to amplify the full wave.", resourceLink: "https://en.wikipedia.org/wiki/Power_amplifier_classes#Class_B" },
+            { question: "In the hybrid-pi (r_e) model of a BJT, the value r_e is dependent on:", options: ["The collector current (I_C)", "The emitter current (I_E)", "The beta (β) of the transistor", "The supply voltage (V_CC)"], correctAnswer: "The emitter current (I_E)", explanation: "The transconductance resistance, r_e, is a key parameter in the small-signal model. It is approximated by the formula r_e ≈ 26mV / I_E at room temperature. It links the AC base-emitter voltage to the AC collector current.", category: "Amplifier Analysis", difficulty: "hard", hint: "This value changes with the DC bias point of the transistor.", resourceLink: "https://en.wikipedia.org/wiki/Hybrid-pi_model" },
+            { question: "A Darlington pair is a compound structure of two BJT's that provides very high:", options: ["Voltage gain", "Output impedance", "Current gain", "Operating frequency"], correctAnswer: "Current gain", explanation: "A Darlington pair connects two transistors so that the emitter of the first drives the base of the second. The overall current gain is the product of the individual gains (β_total ≈ β1 * β2), resulting in a very high combined gain.", category: "BJT Configurations", difficulty: "hard", hint: "It is often treated as a single 'super transistor'.", resourceLink: "https://en.wikipedia.org/wiki/Darlington_transistor" },
+            { question: "Which biasing method is most susceptible to thermal runaway?", options: ["Voltage-Divider Bias", "Emitter Bias", "Collector-Feedback Bias", "Fixed Bias"], correctAnswer: "Fixed Bias", explanation: "Fixed bias sets the base current with a single resistor from Vcc. It has no mechanism to counteract the increase in collector current with temperature, making it the least stable and most prone to thermal runaway.", category: "Biasing Circuits", difficulty: "hard", hint: "Look for the configuration with no emitter resistor for feedback.", resourceLink: "https://www.electronics-notes.com/articles/analogue_circuits/transistor/fixed-bias.php" },
+            { question: "The common-base configuration provides:", options: ["High current gain and high voltage gain", "Low input impedance and high voltage gain", "High input impedance and low voltage gain", "A voltage gain of approximately 1"], correctAnswer: "Low input impedance and high voltage gain", explanation: "The common-base amplifier has a very low input impedance, high output impedance, and can provide significant voltage gain. Its current gain (alpha, α) is always slightly less than 1. It's often used in high-frequency applications.", category: "BJT Configurations", difficulty: "hard", hint: "The input is applied to the emitter and the output is taken from the collector.", resourceLink: "https://en.wikipedia.org/wiki/Common_base" }
+        ],
+        module3: [
+            // 5 Easy
+            { question: "An ideal operational amplifier (Op-Amp) has:", options: ["Low input impedance, low gain", "High input impedance, low gain", "Low input impedance, infinite gain", "Infinite input impedance, infinite gain"], correctAnswer: "Infinite input impedance, infinite gain", explanation: "The ideal model of an Op-Amp assumes it draws no input current (infinite input impedance), has an infinitely large open-loop gain, and zero output impedance.", category: "Ideal Op-Amp", difficulty: "easy", hint: "These are the 'perfect' conditions that simplify analysis.", resourceLink: "https://en.wikipedia.org/wiki/Operational_amplifier#Ideal_op-amps" },
+            { question: "In an inverting op-amp configuration, the input signal is applied to which terminal?", options: ["The inverting (-) terminal", "The non-inverting (+) terminal", "The output terminal", "The Vcc+ terminal"], correctAnswer: "The inverting (-) terminal", explanation: "In an inverting amplifier, the signal is applied through a resistor to the inverting (-) input, and the output is 180° out of phase with the input.", category: "Op-Amp Configurations", difficulty: "easy", hint: "The name of the configuration tells you where the input goes.", resourceLink: "https://en.wikipedia.org/wiki/Operational_amplifier_applications#Inverting_amplifier" },
+            { question: "A voltage follower is an op-amp circuit with a voltage gain of:", options: ["-1", "0", "1", "Infinity"], correctAnswer: "1", explanation: "A voltage follower (or buffer) has a gain of exactly 1. Its output voltage is identical to its input voltage. It's used for impedance matching.", category: "Op-Amp Configurations", difficulty: "easy", hint: "The output 'follows' the input.", resourceLink: "https://en.wikipedia.org/wiki/Buffer_amplifier#Voltage_buffer" },
+            { question: "What is the 'virtual ground' concept in an op-amp circuit with negative feedback?", options: ["The output is always at 0V", "The inverting and non-inverting inputs are at approximately the same voltage", "The ground connection has high impedance", "The power supply is disconnected"], correctAnswer: "The inverting and non-inverting inputs are at approximately the same voltage", explanation: "Due to the infinite open-loop gain, negative feedback forces the voltage difference between the (+) and (-) inputs to be almost zero. If the (+) input is at ground, the (-) input will also be at 0V, a 'virtual ground'.", category: "Ideal Op-Amp", difficulty: "easy", hint: "It's not a real ground, but it behaves like one electrically.", resourceLink: "https://en.wikipedia.org/wiki/Virtual_ground" },
+            { question: "What type of feedback is used to stabilize op-amp circuits for amplification?", options: ["Positive feedback", "Negative feedback", "No feedback (open-loop)", "Current feedback"], correctAnswer: "Negative feedback", explanation: "Negative feedback, where a portion of the output is fed back to the inverting input, is used to control the gain and ensure stable operation. Positive feedback leads to oscillation or saturation.", category: "Op-Amp Fundamentals", difficulty: "easy", hint: "This is the most common way to use an op-amp.", resourceLink: "https://en.wikipedia.org/wiki/Negative_feedback_amplifier" },
+            // 5 Medium
+            { question: "For an inverting amplifier, if R_in = 10kΩ and R_f = 50kΩ, what is the voltage gain (A_v)?", options: ["50", "-50", "5", "-5"], correctAnswer: "-5", explanation: "The voltage gain of an inverting amplifier is given by the formula A_v = -R_f / R_in. So, A_v = -50kΩ / 10kΩ = -5.", category: "Inverting Amplifier", difficulty: "medium", hint: "The negative sign indicates a 180° phase inversion.", resourceLink: "https://en.wikipedia.org/wiki/Operational_amplifier_applications#Inverting_amplifier" },
+            { question: "For a non-inverting amplifier, if R1 = 1kΩ (from (-) to gnd) and R_f = 9kΩ, what is the voltage gain?", options: ["9", "-9", "10", "-10"], correctAnswer: "10", explanation: "The voltage gain of a non-inverting amplifier is A_v = 1 + (R_f / R1). So, A_v = 1 + (9kΩ / 1kΩ) = 1 + 9 = 10. The output is in phase with the input.", category: "Non-Inverting Amplifier", difficulty: "medium", hint: "The gain for this configuration is always greater than or equal to 1.", resourceLink: "https://en.wikipedia.org/wiki/Operational_amplifier_applications#Non-inverting_amplifier" },
+            { question: "What does CMRR (Common-Mode Rejection Ratio) measure?", options: ["The speed of the amplifier", "The ability to reject a signal common to both inputs", "The maximum output voltage swing", "The current consumption"], correctAnswer: "The ability to reject a signal common to both inputs", explanation: "A high CMRR is desirable as it means the op-amp is very effective at amplifying only the difference between the two inputs (differential signal) while rejecting any signal that appears on both inputs simultaneously (common-mode signal, like noise).", category: "Practical Op-Amps", difficulty: "medium", hint: "It's a key specification for differential amplifiers used in noisy environments.", resourceLink: "https://en.wikipedia.org/wiki/Common-mode_rejection_ratio" },
+            { question: "An op-amp integrator circuit uses which component in its feedback path?", options: ["A resistor", "A capacitor", "An inductor", "A diode"], correctAnswer: "A capacitor", explanation: "An ideal integrator has a resistor on the input and a capacitor in the feedback loop. The output voltage is proportional to the integral of the input voltage over time.", category: "Op-Amp Applications", difficulty: "medium", hint: "The current through the input resistor charges or discharges the feedback component.", resourceLink: "https://en.wikipedia.org/wiki/Operational_amplifier_applications#Integrator" },
+            { question: "What is 'Slew Rate' in a practical op-amp?", options: ["The ratio of input to output voltage", "The range of usable frequencies", "The maximum rate of change of the output voltage", "The amount of input current drawn"], correctAnswer: "The maximum rate of change of the output voltage", explanation: "Slew rate limits how fast the op-amp's output can change, measured in V/μs. If an input signal changes too quickly, the output will distort into a triangular wave instead of following the input.", category: "Practical Op-Amps", difficulty: "medium", hint: "It's a limitation on the op-amp's speed.", resourceLink: "https://en.wikipedia.org/wiki/Slew_rate" },
+            // 5 Hard
+            { question: "An op-amp Schmitt trigger uses positive feedback to achieve:", options: ["A linear gain response", "A very low output impedance", "Hysteresis, or two different switching thresholds", "A wider bandwidth"], correctAnswer: "Hysteresis, or two different switching thresholds", explanation: "By applying positive feedback, a Schmitt trigger creates two separate threshold voltages: an upper threshold (UTP) and a lower threshold (LTP). This hysteresis prevents noisy inputs from causing multiple unwanted output switches near the threshold.", category: "Op-Amp Applications", difficulty: "hard", hint: "It's often used to 'clean up' noisy digital signals.", resourceLink: "https://en.wikipedia.org/wiki/Schmitt_trigger" },
+            { question: "What is 'Input Offset Voltage' in a real op-amp?", options: ["The required DC input for maximum output swing", "A small DC voltage between the inputs required to make the output zero", "The maximum differential input voltage allowed", "The common-mode voltage range"], correctAnswer: "A small DC voltage between the inputs required to make the output zero", explanation: "Ideally, with both inputs grounded, the output should be 0V. In reality, due to internal mismatches, a small differential 'offset' voltage is present, which gets amplified and appears at the output. This value is the input offset voltage.", category: "Practical Op-Amps", difficulty: "hard", hint: "It is an undesirable error source, especially in DC applications.", resourceLink: "https://en.wikipedia.org/wiki/Input_offset_voltage" },
+            { question: "A first-order active low-pass filter created with an op-amp will have a roll-off rate of:", options: ["-10 dB/decade", "-20 dB/decade", "-40 dB/decade", "-60 dB/decade"], correctAnswer: "-20 dB/decade", explanation: "A first-order filter, characterized by a single reactive component (a capacitor in this case), attenuates signals above its cutoff frequency at a rate of -20 decibels per decade (or -6 dB per octave).", category: "Op-Amp Applications", difficulty: "hard", hint: "Each 'order' or pole in a filter adds another -20 dB/decade to the roll-off.", resourceLink: "https://en.wikipedia.org/wiki/Active_filter" },
+            { question: "The Gain-Bandwidth Product (GBW) of an op-amp is:", options: ["The gain of the op-amp at its highest possible frequency", "The frequency at which the open-loop gain drops to 1 (0 dB)", "The product of the closed-loop gain and the supply voltage", "A measure of the op-amp's power efficiency"], correctAnswer: "The frequency at which the open-loop gain drops to 1 (0 dB)", explanation: "The GBW is a constant for a given op-amp. It tells you that for any stable negative-feedback configuration, the product of the closed-loop gain and its bandwidth will be approximately equal to this value. If you increase the gain, the bandwidth must decrease.", category: "Practical Op-Amps", difficulty: "hard", hint: "It's also known as the unity-gain frequency.", resourceLink: "https://en.wikipedia.org/wiki/Gain%E2%80%93bandwidth_product" },
+            { question: "In a difference amplifier, what is the condition on the resistor ratios for ideal common-mode rejection?", options: ["R_f / R_in = 2", "The resistors must all be equal", "(R_f/R_in) on the inverting side must equal (R_g/R1) on the non-inverting side", "All resistors must be greater than 100kΩ"], correctAnswer: "(R_f/R_in) on the inverting side must equal (R_g/R1) on the non-inverting side", explanation: "To perfectly reject the common-mode signal, the resistor ratios of the two input paths must be precisely matched. Any mismatch will degrade the CMRR of the circuit.", category: "Op-Amp Applications", difficulty: "hard", hint: "It's all about the symmetry of the input stages.", resourceLink: "https://en.wikipedia.org/wiki/Operational_amplifier_applications#Differential_amplifier_(difference_amplifier)" }
+        ]
+    };
+    
+    // --- GLOBAL STATE ---
+    let currentQuizState = {};
+    let timerInterval;
+    let performanceChart;
+    
+    // --- AUDIO ---
+    let synth, correctSynth, incorrectSynth;
+    let audioInitialized = false;
+    let speechVoices = [];
 
-    <script>
-        const questions = [
-            // Diode Fundamentals (1-6)
-            { question: "Why is a diode considered a 'unilateral' device?", options: ["It has two terminals", "It follows Ohm's law", "It conducts current in only one direction", "It is made of silicon"], correctAnswer: "It conducts current in only one direction", explanation: "Unilateral means 'one-sided'. A diode allows current to flow easily in one direction but blocks it in the opposite direction, hence it is a unilateral device." },
-            { question: "What is the primary function of a Zener diode?", options: ["To emit light", "To amplify signals", "Voltage regulation", "To switch at high speeds"], correctAnswer: "Voltage regulation", explanation: "A Zener diode is specifically designed to operate in its reverse breakdown region, where it maintains a constant voltage, making it ideal for voltage regulation." },
-            { question: "Which diode is characterized by a lower forward voltage drop and faster switching speed?", options: ["P-N Junction Diode", "Zener Diode", "LED", "Schottky Diode"], correctAnswer: "Schottky Diode", explanation: "The Schottky Diode is known for its fast switching speed and low forward voltage drop, making it perfect for high-frequency applications." },
-            { question: "How does a Photodiode work?", options: ["It emits light when current flows", "It detects light and generates a current", "It regulates voltage", "It blocks light"], correctAnswer: "It detects light and generates a current", explanation: "A Photodiode operates opposite to an LED. It converts light energy into electrical current, making it useful as a light sensor." },
-            { question: "Under reverse bias, an ideal diode acts as a(n):", options: ["Closed switch", "Perfect conductor", "Open switch", "Resistor"], correctAnswer: "Open switch", explanation: "An ideal diode has infinite resistance when reverse-biased, completely blocking current flow, thus acting as an open switch." },
-            { question: "The Anode of a diode is its:", options: ["Positive terminal", "Negative terminal", "Neutral terminal", "Mid-point terminal"], correctAnswer: "Positive terminal", explanation: "The Anode is the positive terminal of the diode, where conventional current enters in forward bias." },
-            // P-N Junction & Biasing (7-13)
-            { question: "In an unbiased P-N junction, the region without free charge carriers is called the:", options: ["Barrier Zone", "Depletion Layer", "Neutral Zone", "Forbidden Gap"], correctAnswer: "Depletion Layer", explanation: "When a P-N junction is formed, charge carriers diffuse, creating a region depleted of mobile charge carriers known as the depletion layer." },
-            { question: "What happens to the width of the depletion layer when a diode is forward-biased?", options: ["It increases", "It remains the same", "It decreases", "It disappears completely"], correctAnswer: "It decreases", explanation: "Forward biasing applies a voltage that opposes the built-in potential barrier, pushing majority carriers towards the junction and causing the depletion layer to shrink." },
-            { question: "What happens to the potential barrier when a diode is reverse-biased?", options: ["It decreases", "It increases", "It stays the same", "It becomes zero"], correctAnswer: "It increases", explanation: "Reverse biasing pulls majority carriers away from the junction, which widens the depletion layer and increases the potential barrier, blocking current flow." },
-            { question: "The process of applying an external voltage to a diode is called:", options: ["Doping", "Biasing", "Rectifying", "Clamping"], correctAnswer: "Biasing", explanation: "Biasing is the term for applying a DC voltage across a semiconductor device to control its operation, such as making a diode conduct or block current." },
-            { question: "Which of the following is NOT an application of a P-N diode listed in your notes?", options: ["Rectifier circuits", "Digital logic gates", "Clipping and clamping circuits", "AM detectors"], correctAnswer: "Digital logic gates", explanation: "Your notes list rectifiers, clippers, clampers, and AM detectors as applications. While diodes can be used in some logic, it's not a primary application listed." },
-            { question: "What causes the initial diffusion of charge carriers when a P-N junction is formed?", options: ["An external voltage", "A magnetic field", "A concentration gradient", "High temperature"], correctAnswer: "A concentration gradient", explanation: "The high concentration of electrons in the N-region and holes in the P-region creates a gradient that causes them to naturally diffuse across the junction." },
-            { question: "The immobile ions within the depletion layer create the:", options: ["Potential barrier", "Forward current", "Semiconductor material", "Reverse current"], correctAnswer: "Potential barrier", explanation: "The uncovered positive and negative ions left behind by diffusion are fixed in the crystal lattice and create an electric field, which forms the potential barrier." },
-            // V-I Characteristics & Breakdown (14-20)
-            { question: "What is the approximate knee voltage for a standard silicon diode?", options: ["0.3V", "0.7V", "1.1V", "5V"], correctAnswer: "0.7V", explanation: "The knee voltage (or cut-in voltage) is the forward voltage at which the diode begins to conduct significantly. For silicon diodes, this value is approximately 0.7V." },
-            { question: "Avalanche breakdown in a diode is caused by:", options: ["A strong electric field breaking bonds", "Carrier multiplication through collisions", "High temperatures", "Heavy doping"], correctAnswer: "Carrier multiplication through collisions", explanation: "Avalanche breakdown occurs when minority carriers are accelerated by reverse voltage, gain enough energy to collide with atoms, and generate new electron-hole pairs, creating an 'avalanche' of current." },
-            { question: "Zener breakdown typically occurs in diodes that are:", options: ["Lightly doped", "Undoped", "Heavily doped", "Made of Germanium"], correctAnswer: "Heavily doped", explanation: "Heavy doping creates a very narrow depletion layer, allowing a strong electric field to form at lower voltages, which causes Zener breakdown." },
-            { question: "The small, nearly constant current that flows in a reverse-biased diode before breakdown is called:", options: ["Forward current", "Zener current", "Leakage current", "Eddy current"], correctAnswer: "Leakage current", explanation: "This small current, also called reverse saturation current, is due to the flow of minority charge carriers and is present in any reverse-biased diode." },
-            { question: "The V-I characteristic curve of a diode shows that it is a:", options: ["Linear device", "Bilateral device", "Non-linear device", "Passive device"], correctAnswer: "Non-linear device", explanation: "The current-voltage relationship is not a straight line, meaning the diode does not obey Ohm's Law and is therefore a non-linear device." },
-            { question: "The reverse voltage at which a diode breaks down is called:", options: ["Knee Voltage", "Forward Voltage", "Zener Voltage or Breakdown Voltage", "Barrier Potential"], correctAnswer: "Zener Voltage or Breakdown Voltage", explanation: "This is the critical reverse voltage where the diode's structure 'breaks down' and allows a large reverse current to flow." },
-            { question: "According to your notes, why is Silicon preferred over Germanium for most semiconductor devices?", options: ["It is cheaper", "It is more abundant", "It has higher temperature and current capability", "It has a lower knee voltage"], correctAnswer: "It has higher temperature and current capability", explanation: "Silicon is more robust and can handle higher temperatures and currents, making it more reliable for most applications." },
-            // Zener Diode Regulator (21-25)
-            { question: "What is the function of the series resistor (Rs) in a Zener voltage regulator circuit?", options: ["To limit the load current", "To drop the excess voltage", "To increase the input voltage", "To set the Zener current to zero"], correctAnswer: "To drop the excess voltage", explanation: "The series resistor absorbs the difference between the input voltage and the desired constant Zener voltage, protecting the Zener and the load." },
-            { question: "For a Zener diode to regulate voltage, the input voltage (Vi) must be:", options: ["Less than Vz", "Equal to Vz", "Greater than Vz", "Equal to 0V"], correctAnswer: "Greater than Vz", explanation: "The Zener diode only enters its breakdown/regulation region when the reverse voltage across it exceeds its Zener voltage (Vz)." },
-            { question: "The output voltage (Vo) of a Zener regulator is approximately equal to:", options: ["The input voltage (Vi)", "The Zener voltage (Vz)", "The voltage across the series resistor", "Zero"], correctAnswer: "The Zener voltage (Vz)", explanation: "The primary function of the regulator is to maintain a constant output voltage, which is determined by the Zener diode's specific breakdown voltage, Vz." },
-            { question: "According to KCL in a Zener circuit, the source current (Is) equals:", options: ["Iz only", "IL only", "Iz + IL", "Iz - IL"], correctAnswer: "Iz + IL", explanation: "Kirchhoff's Current Law states that the current entering a junction must equal the current leaving. The source current splits between the Zener diode (Iz) and the load (IL)." },
-            { question: "Which of these is NOT an application of a Zener diode mentioned in your notes?", options: ["Voltage regulator", "Over voltage protection", "Rectification", "Clipping circuits"], correctAnswer: "Rectification", explanation: "While a Zener behaves like a normal diode in forward bias, its primary applications (regulation, protection, clipping) are based on its unique reverse breakdown characteristic." },
-            // Half-Wave Rectifiers (26-37)
-            { question: "What is the primary purpose of a rectifier circuit?", options: ["To amplify AC voltage", "To convert AC voltage to DC voltage", "To convert DC voltage to AC voltage", "To regulate DC voltage"], correctAnswer: "To convert AC voltage to DC voltage", explanation: "Rectification is the process of converting an alternating current (AC) signal into a direct current (DC) signal, which flows in only one direction." },
-            { question: "What is the maximum theoretical efficiency of a Half-Wave Rectifier?", options: ["100%", "81.2%", "50%", "40.6%"], correctAnswer: "40.6%", explanation: "A Half-Wave Rectifier only utilizes one half of the AC input cycle, leading to a low maximum theoretical efficiency of about 40.6%." },
-            { question: "The bumpy, unwanted AC component remaining in the output of a rectifier is called:", options: ["Noise", "Distortion", "Ripple", "Bias"], correctAnswer: "Ripple", explanation: "Ripple is the residual periodic variation of the DC voltage after rectification. A lower ripple factor means a smoother DC output." },
-            { question: "What is the Ripple Factor of a Half-Wave Rectifier?", options: ["0.482", "0.812", "1.21", "1.0"], correctAnswer: "1.21", explanation: "The ripple factor of 1.21 is very high, indicating that the AC component in the output is larger than the DC component, making it a very 'bumpy' DC." },
-            { question: "What is the Peak Inverse Voltage (PIV) for a diode in an HWR with a peak input of Vm?", options: ["Vm", "2Vm", "Vm / 2", "0.7V"], correctAnswer: "Vm", explanation: "During the negative half-cycle, the diode is reverse biased and the entire peak voltage Vm appears across it. The diode must be able to withstand this." },
-            { question: "The average DC voltage (Vdc) of an HWR is given by:", options: ["Vm / 2", "Vm / π", "2Vm / π", "Vm"], correctAnswer: "Vm / π", explanation: "The average value of the half-sinusoid output over a full cycle is calculated to be the peak voltage divided by pi (approx. 3.14)." },
-            { question: "The RMS current (Irms) of an HWR is given by:", options: ["Im / 2", "Im / π", "Im / sqrt(2)", "Im"], correctAnswer: "Im / 2", explanation: "The RMS or effective value of the half-wave rectified current is calculated to be the peak current divided by 2." },
-            { question: "Which statement is a major disadvantage of the HWR?", options: ["It requires four diodes", "It has high efficiency", "It has a low transformer utilization factor", "It has a low ripple factor"], correctAnswer: "It has a low transformer utilization factor", explanation: "Because the transformer only delivers power during half of the cycle, it is not used efficiently, which is a significant drawback." },
-            { question: "The Form Factor of an HWR, defined as Irms / Idc, is:", options: ["1.11", "1.414", "1.57", "2.0"], correctAnswer: "1.57", explanation: "The Form Factor gives an indication of the waveform's shape. For an HWR, this value is (Im/2) / (Im/π) = π/2 ≈ 1.57." },
-            { question: "The Peak Factor of an HWR, defined as Im / Irms, is:", options: ["1.11", "1.414", "1.57", "2.0"], correctAnswer: "2.0", explanation: "The Peak Factor indicates the peakiness of the waveform. For an HWR, this is Im / (Im/2) = 2." },
-            { question: "An application of the HWR mentioned in your notes is:", options: ["High-power DC supplies", "AM radio signal detection", "Computer power supplies", "Solar power inverters"], correctAnswer: "AM radio signal detection", explanation: "The half-wave rectifier can be used as a simple envelope detector to demodulate AM radio signals." },
-            // Full-Wave Rectifiers (38-48)
-            { question: "How many diodes are used in a full-wave bridge rectifier?", options: ["One", "Two", "Four", "Six"], correctAnswer: "Four", explanation: "A full-wave bridge rectifier uses four diodes arranged in a bridge configuration to utilize both the positive and negative half-cycles of the AC input." },
-            { question: "What is the PIV for a diode in a bridge rectifier with a peak AC input of Vm?", options: ["Vm", "2Vm", "Vm / 2", "0.7V"], correctAnswer: "Vm", explanation: "In a bridge rectifier, the maximum reverse voltage that any non-conducting diode must withstand is equal to the peak input voltage, Vm." },
-            { question: "Which rectifier type requires a center-tapped transformer?", options: ["Half-Wave Rectifier", "Bridge Rectifier", "Full-Wave Center-Tapped Rectifier", "All full-wave rectifiers"], correctAnswer: "Full-Wave Center-Tapped Rectifier", explanation: "The Center-Tapped FWR uses a special transformer with a connection in the middle of the secondary winding to split the voltage." },
-            { question: "The ripple factor of a Full-Wave Rectifier is approximately:", options: ["1.21", "1.0", "0.482", "0.1"], correctAnswer: "0.482", explanation: "An FWR produces a smoother output than an HWR, resulting in a much lower ripple factor of 0.482." },
-            { question: "What is the maximum theoretical efficiency of a Full-Wave Rectifier?", options: ["40.6%", "50%", "81.2%", "95%"], correctAnswer: "81.2%", explanation: "By utilizing both half-cycles of the AC input, an FWR is twice as efficient as an HWR, with a maximum efficiency of 81.2%." },
-            { question: "The average DC voltage (Vdc) for an FWR is:", options: ["Vm / π", "2Vm / π", "Vm / 2", "Vm / sqrt(2)"], correctAnswer: "2Vm / π", explanation: "Because both halves of the AC wave are used, the average DC voltage is twice that of a half-wave rectifier, or 2Vm/π." },
-            { question: "What is the PIV for a diode in a center-tapped FWR with a peak secondary voltage of Vm across each half?", options: ["Vm", "2Vm", "Vm / 2", "0"], correctAnswer: "2Vm", explanation: "In a center-tapped FWR, a non-conducting diode sees the peak voltage of its own half-winding plus the peak voltage of the other half, resulting in a PIV of 2Vm." },
-            { question: "A major advantage of the bridge rectifier over the center-tapped FWR is:", options: ["It uses fewer diodes", "It has a higher efficiency", "It does not require an expensive center-tapped transformer", "It has a lower ripple factor"], correctAnswer: "It does not require an expensive center-tapped transformer", explanation: "The bridge rectifier can use a simpler, less expensive transformer, which is a significant practical advantage." },
-            { question: "In a bridge rectifier, how many diodes conduct during each half-cycle?", options: ["One", "Two", "Three", "Four"], correctAnswer: "Two", explanation: "During each half-cycle (positive or negative), a pair of two diodes conducts to steer the current in the same direction through the load." },
-            { question: "The RMS current (Irms) for an FWR is given by:", options: ["Im / 2", "Im / π", "Im / sqrt(2)", "Im"], correctAnswer: "Im / sqrt(2)", explanation: "The RMS or effective value of the full-wave rectified current is the peak current divided by the square root of 2." },
-            // Clipper and Clamper Circuits (49-60)
-            { question: "A circuit designed to cut off a portion of an input waveform is called a:", options: ["Clamper", "Clipper", "Rectifier", "Regulator"], correctAnswer: "Clipper", explanation: "A clipper circuit, also known as a limiter, is used to remove or 'clip' a portion of a signal that is above or below a certain reference level." },
-            { question: "What is the main function of a clamping circuit?", options: ["To remove a part of the signal", "To convert AC to DC", "To add a DC level to an AC signal", "To protect against over-voltage"], correctAnswer: "To add a DC level to an AC signal", explanation: "A clamper circuit adds a DC offset to a waveform, shifting its entire level up or down without changing the shape of the waveform itself." },
-            { question: "Which component is essential in a clamper circuit but not in a simple clipper circuit?", options: ["Diode", "Resistor", "Capacitor", "Inductor"], correctAnswer: "Capacitor", explanation: "A clamper circuit requires a capacitor to store charge and provide the DC offset. A basic clipper circuit can be made with just a diode and a resistor." },
-            { question: "An unbiased series positive clipper will:", options: ["Remove the positive half-cycle", "Remove the negative half-cycle", "Shift the signal up", "Shift the signal down"], correctAnswer: "Remove the positive half-cycle", explanation: "In a series positive clipper, the diode is oriented to block current during the positive half-cycle of the input, effectively removing it from the output." },
-            { question: "An unbiased shunt negative clipper will:", options: ["Remove the positive half-cycle", "Remove the negative half-cycle", "Pass the positive half-cycle and clip the negative", "Pass the negative half-cycle and clip the positive"], correctAnswer: "Pass the positive half-cycle and clip the negative", explanation: "In a shunt negative clipper, the diode is in parallel. It conducts and shorts out the negative half-cycle to ground, while not affecting the positive half-cycle." },
-            { question: "What is a 'biased' clipper?", options: ["A clipper that works better", "A clipper that uses a Zener diode", "A clipper with an external DC battery source", "A clipper that only works with DC"], correctAnswer: "A clipper with an external DC battery source", explanation: "Biasing a clipper circuit involves adding a DC voltage source to change the voltage level at which the clipping occurs." },
-            { question: "A positive clamper circuit will shift the waveform:", options: ["Downwards, clamping the positive peak to 0V", "Upwards, clamping the negative peak to 0V", "It will remove the positive part", "It will remove the negative part"], correctAnswer: "Upwards, clamping the negative peak to 0V", explanation: "A positive clamper adds a positive DC offset, shifting the entire signal upwards so that its most negative peak sits at or near 0V." },
-            { question: "For a clamper circuit to work properly, the discharging time constant (τ = RL*C) should be:", options: ["Very small compared to the signal's time period", "Equal to the signal's time period", "Very large compared to the signal's time period", "Zero"], correctAnswer: "Very large compared to the signal's time period", explanation: "The time constant must be large so the capacitor does not lose significant charge during the non-conducting cycle of the diode, thus holding the DC shift steady." },
-            { question: "Which of the following is an application of a clipper circuit?", options: ["Changing the DC level of a signal", "FM transmitters to reduce noise", "Converting AC to DC", "Storing energy"], correctAnswer: "FM transmitters to reduce noise", explanation: "Clippers can be used to limit noise spikes in signals, which is a useful application in communications systems like FM transmitters." },
-            { question: "Which of the following is an application of a clamper circuit?", options: ["Voltage multipliers", "Over-voltage protection", "Removing signal distortion", "AM Demodulation"], correctAnswer: "Removing signal distortion", explanation: "Your notes list 'remove distortions' as an application. This is often in the context of restoring a DC reference level that might have been lost in a circuit." },
-            { question: "A negative clamper will clamp the ______ peak of the input signal to a reference level.", options: ["Positive", "Negative", "Average", "RMS"], correctAnswer: "Positive", explanation: "A negative clamper adds a negative DC offset, shifting the entire signal downwards so its positive peak is clamped at or near the reference voltage (usually 0V)." },
-            { question: "In a series clipper, the diode is connected in ____ with the load. In a shunt clipper, the diode is connected in ____ with the load.", options: ["series, series", "parallel, parallel", "series, parallel", "parallel, series"], correctAnswer: "series, parallel", explanation: "The name indicates the connection. In a series clipper, the diode is in the direct path to the load. In a shunt clipper, it's in a parallel path that can divert the signal." },
-        ];
-
-
-        let currentQuestionIndex = 0;
-        let score = 0;
-
-        const questionCounter = document.getElementById('question-counter');
-        const questionText = document.getElementById('question-text');
-        const optionsContainer = document.getElementById('options-container');
-        const feedbackContainer = document.getElementById('feedback-container');
-        const feedbackTitle = document.getElementById('feedback-title');
-        const feedbackExplanation = document.getElementById('feedback-explanation');
-        const nextButton = document.getElementById('next-button');
-        const quizContainer = document.getElementById('quiz-container');
-        const resultsContainer = document.getElementById('results-container');
-        const scoreText = document.getElementById('score-text');
-        const restartButton = document.getElementById('restart-button');
-
-        function loadQuestion() {
-            if (currentQuestionIndex >= questions.length) {
-                showResults();
-                return;
-            }
-
-            // Reset state
-            feedbackContainer.classList.add('hidden');
-            nextButton.classList.add('hidden');
+    function initializeAudio() {
+        if (audioInitialized) return;
+        try {
+            Tone.start();
+            synth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.2 } }).toDestination();
+            correctSynth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sine' }, envelope: { attack: 0.05, decay: 0.2, sustain: 0.1, release: 0.3 } }).toDestination();
+            incorrectSynth = new Tone.MonoSynth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.2 }, filterEnvelope: { attack: 0.01, decay: 0.1, sustain: 0, baseFrequency: 200, octaves: 2 } }).toDestination();
             
-            const currentQuestion = questions[currentQuestionIndex];
-            questionCounter.textContent = `Question ${currentQuestionIndex + 1} of ${questions.length}`;
-            questionText.textContent = currentQuestion.question;
+            loadSpeechVoices();
+            if (speechSynthesis.onvoiceschanged !== undefined) {
+                speechSynthesis.onvoiceschanged = loadSpeechVoices;
+            }
+            audioInitialized = true;
+        } catch (e) {
+            console.error("Could not initialize audio:", e);
+        }
+    }
 
-            optionsContainer.innerHTML = '';
-            currentQuestion.options.forEach(option => {
-                const button = document.createElement('button');
-                button.textContent = option;
-                button.className = 'bg-slate-700 hover:bg-slate-600 text-left p-4 rounded-lg transition-colors text-slate-200';
-                button.onclick = () => selectAnswer(button, option);
-                optionsContainer.appendChild(button);
-            });
+    function loadSpeechVoices() {
+        speechVoices = speechSynthesis.getVoices();
+    }
+    
+    // --- DOM ELEMENT CACHE ---
+    const containers = {
+        moduleSelect: document.getElementById('module-select-container'),
+        history: document.getElementById('history-container'),
+        start: document.getElementById('start-container'),
+        quiz: document.getElementById('quiz-container'),
+        results: document.getElementById('results-container'),
+        review: document.getElementById('review-container'),
+    };
+    const aiModal = document.getElementById('ai-modal');
+    
+    // --- LOCAL STORAGE & HISTORY ---
+    const loadHistory = () => JSON.parse(localStorage.getItem('quizHistory')) || [];
+    const saveHistory = (history) => localStorage.setItem('quizHistory', JSON.stringify(history));
+    const loadMistakes = () => JSON.parse(localStorage.getItem('savedMistakes')) || {};
+    const saveMistakes = (mistakes) => localStorage.setItem('savedMistakes', JSON.stringify(mistakes));
+
+    // --- INITIALIZATION & THEME ---
+    document.addEventListener('DOMContentLoaded', () => {
+        setupTheme();
+        checkMistakes();
+        setupEventListeners();
+    });
+    
+    function setupTheme() {
+        const themeToggle = document.getElementById('theme-toggle');
+        const sunIcon = document.getElementById('theme-icon-sun');
+        const moonIcon = document.getElementById('theme-icon-moon');
+        
+        const applyTheme = (theme) => {
+            if (theme === 'light') {
+                document.documentElement.classList.add('light');
+                document.documentElement.classList.remove('dark');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            } else {
+                document.documentElement.classList.add('dark');
+                document.documentElement.classList.remove('light');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            }
+        };
+
+        const savedTheme = localStorage.getItem('theme');
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        
+        if (savedTheme) {
+            applyTheme(savedTheme);
+        } else {
+            applyTheme(systemPrefersDark ? 'dark' : 'light');
         }
 
-        function selectAnswer(button, selectedOption) {
-            const currentQuestion = questions[currentQuestionIndex];
-            const isCorrect = selectedOption === currentQuestion.correctAnswer;
+        themeToggle.addEventListener('click', () => {
+            const isLight = document.documentElement.classList.contains('light');
+            const newTheme = isLight ? 'dark' : 'light';
+            localStorage.setItem('theme', newTheme);
+            applyTheme(newTheme);
+        });
+    }
 
-            if (isCorrect) {
-                score++;
-                feedbackTitle.textContent = 'Correct!';
-                feedbackTitle.className = 'font-bold text-lg text-green-400';
-                button.className = 'bg-green-500 text-white text-left p-4 rounded-lg';
-            } else {
-                feedbackTitle.textContent = 'Incorrect!';
-                feedbackTitle.className = 'font-bold text-lg text-red-400';
-                button.className = 'bg-red-500 text-white text-left p-4 rounded-lg';
+    function setupEventListeners() {
+        document.getElementById('ai-modal-close').addEventListener('click', () => aiModal.classList.add('hidden'));
+        document.getElementById('ai-modal-backdrop').addEventListener('click', () => aiModal.classList.add('hidden'));
+        document.getElementById('next-button').addEventListener('click', handleNextQuestion);
+        document.getElementById('review-incorrect-button').addEventListener('click', startReviewingIncorrect);
+        document.getElementById('back-to-results-button').addEventListener('click', () => switchView(containers.review, containers.results));
+        document.getElementById('review-prev-button').addEventListener('click', () => handleReviewNavigation(-1));
+        document.getElementById('review-next-button').addEventListener('click', () => handleReviewNavigation(1));
+        document.getElementById('view-history-btn').addEventListener('click', () => {
+            displayHistory();
+            switchView(containers.moduleSelect, containers.history);
+        });
+        document.getElementById('back-to-modules-from-history-btn').addEventListener('click', () => goBackToModules(containers.history));
+        document.getElementById('back-to-modules-from-start-btn').addEventListener('click', () => goBackToModules(containers.start));
+        document.getElementById('back-to-modules-from-results-btn').addEventListener('click', () => goBackToModules(containers.results));
+        document.getElementById('start-custom-quiz-btn').addEventListener('click', handleCustomQuizStart);
+        document.getElementById('custom-question-count').addEventListener('input', updateQuestionCountUI);
+
+        document.addEventListener('keydown', handleShortcuts);
+        document.body.addEventListener('click', (e) => {
+            if (!audioInitialized) initializeAudio();
+            const ttsButton = e.target.closest('.tts-button');
+            if (ttsButton && ttsButton.dataset.explanation) {
+                speakExplanation(ttsButton, ttsButton.dataset.explanation);
             }
+        });
+        document.body.addEventListener('keydown', initializeAudio, { once: true });
+    }
 
-            feedbackExplanation.textContent = currentQuestion.explanation;
-            feedbackContainer.classList.remove('hidden');
+    function checkMistakes() {
+        const mistakes = loadMistakes();
+        const mistakeCount = Object.values(mistakes).reduce((acc, moduleMistakes) => acc + moduleMistakes.length, 0);
+        const studyBtn = document.getElementById('study-mistakes-btn');
+        if (mistakeCount > 0) {
+            studyBtn.classList.remove('hidden');
+            studyBtn.textContent = `Study ${mistakeCount} Previous Mistakes`;
+        } else {
+            studyBtn.classList.add('hidden');
+        }
+    }
 
-            Array.from(optionsContainer.children).forEach(btn => {
-                btn.disabled = true;
-                if (btn.textContent === currentQuestion.correctAnswer && !isCorrect) {
-                    btn.className = 'bg-green-500 text-white text-left p-4 rounded-lg';
+    // --- UI NAVIGATION ---
+    function switchView(hide, show) {
+        if (!hide || !show) return;
+        if (audioInitialized) synth.triggerAttackRelease('C4', '8n');
+        hide.classList.replace('visible-view', 'hidden-view');
+        show.classList.replace('hidden-view', 'visible-view');
+    }
+    
+    function goBackToModules(fromContainer) {
+        switchView(fromContainer, containers.moduleSelect);
+        checkMistakes();
+    }
+    
+    // --- KEYBOARD SHORTCUTS ---
+    function handleShortcuts(e) {
+        if (document.activeElement.tagName === 'TEXTAREA' || aiModal.classList.contains('visible-view')) return;
+
+        if (containers.start.classList.contains('visible-view') && e.target.id === 'custom-question-count' && e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('start-custom-quiz-btn').click();
+            return;
+        }
+
+        if (containers.quiz.classList.contains('visible-view')) {
+            const feedbackVisible = !document.getElementById('feedback-container').classList.contains('hidden');
+
+            if (feedbackVisible) {
+                if (e.key === 'Enter' && e.shiftKey) {
+                    e.preventDefault();
+                    document.getElementById('next-button').click();
+                } else if (e.key === '/') {
+                    e.preventDefault();
+                    document.getElementById('question-notes-input')?.focus();
                 }
-            });
-
-            if (currentQuestionIndex < questions.length - 1) {
-                nextButton.textContent = "Next Question";
             } else {
-                nextButton.textContent = "Show Results";
+                if (['1', '2', '3', '4'].includes(e.key)) {
+                    e.preventDefault();
+                    const optionButtons = document.querySelectorAll('#options-container button');
+                    const index = parseInt(e.key, 10) - 1;
+                    if (optionButtons[index]) optionButtons[index].click();
+                }
+                const confidenceControls = document.getElementById('confidence-controls');
+                if (!confidenceControls.classList.contains('hidden') && currentQuizState.selectedAnswer) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        confidenceControls.querySelector('button[onclick*="confident"]').click();
+                    } else if (e.code === 'Space' || (e.key === ' ' && !e.shiftKey)) {
+                        e.preventDefault();
+                        confidenceControls.querySelector('button[onclick*="guess"]').click();
+                    }
+                }
             }
-            nextButton.classList.remove('hidden');
         }
+    }
 
-        function showResults() {
-            quizContainer.style.opacity = '0';
-            setTimeout(() => {
-                quizContainer.classList.add('hidden');
-                resultsContainer.classList.remove('hidden');
-                resultsContainer.style.opacity = '1';
-                scoreText.textContent = `Your Score: ${score}/${questions.length}`;
-            }, 500);
+    // --- QUIZ SETUP ---
+    function selectModule(moduleKey) {
+        if (audioInitialized) synth.triggerAttackRelease('C4', '8n');
+        currentQuizState = { ...currentQuizState, selectedModuleKey: moduleKey, selectedDifficulty: 'all' };
+        const moduleButton = document.querySelector(`button[onclick="selectModule('${moduleKey}')"]`);
+        const moduleName = moduleButton.childNodes[0].textContent;
+        const moduleSub = moduleButton.querySelector('span').textContent;
+        document.getElementById('start-title').textContent = `${moduleName}: ${moduleSub}`;
+        document.querySelectorAll('#difficulty-selector .difficulty-btn').forEach(btn => btn.classList.remove('selected'));
+        document.querySelector('#difficulty-selector .difficulty-btn[onclick="selectDifficulty(\'all\')"]').classList.add('selected');
+        updateQuestionCountUI();
+        switchView(containers.moduleSelect, containers.start);
+    }
+
+    function selectDifficulty(difficulty) {
+        if (audioInitialized) synth.triggerAttackRelease('A3', '8n');
+        currentQuizState.selectedDifficulty = difficulty;
+        document.querySelectorAll('#difficulty-selector .difficulty-btn').forEach(btn => {
+            btn.classList.toggle('selected', btn.getAttribute('onclick').includes(`'${difficulty}'`));
+        });
+        updateQuestionCountUI();
+    }
+    
+    function updateQuestionCountUI() {
+        const { selectedModuleKey, selectedDifficulty } = currentQuizState;
+        let questions = allQuestions[selectedModuleKey] || [];
+        if (selectedDifficulty !== 'all') {
+            questions = questions.filter(q => q.difficulty === selectedDifficulty);
         }
+        const availableCount = questions.length;
 
-        nextButton.addEventListener('click', () => {
-            currentQuestionIndex++;
-            loadQuestion();
+        document.querySelectorAll('#question-count-selector button[data-count]').forEach(btn => {
+            const count = parseInt(btn.dataset.count, 10);
+            btn.disabled = availableCount < count;
         });
 
-        restartButton.addEventListener('click', () => {
-            currentQuestionIndex = 0;
-            score = 0;
-            resultsContainer.style.opacity = '0';
-            setTimeout(() => {
-                resultsContainer.classList.add('hidden');
-                quizContainer.classList.remove('hidden');
-                quizContainer.style.opacity = '1';
-                loadQuestion();
-            }, 500);
-        });
+        const fullTestBtn = document.getElementById('full-test-btn');
+        fullTestBtn.textContent = `Full Test (${availableCount})`;
+        fullTestBtn.onclick = () => startQuiz(availableCount);
+        fullTestBtn.disabled = availableCount === 0;
 
-        // Initial load
+        const customCountInput = document.getElementById('custom-question-count');
+        const startCustomBtn = document.getElementById('start-custom-quiz-btn');
+        customCountInput.max = availableCount;
+        const currentCustomValue = parseInt(customCountInput.value, 10);
+        
+        const isCustomValid = !isNaN(currentCustomValue) && currentCustomValue > 0 && currentCustomValue <= availableCount;
+        startCustomBtn.disabled = !isCustomValid;
+        
+        if (customCountInput.value) {
+             customCountInput.classList.toggle('border-green-500', isCustomValid);
+             customCountInput.classList.toggle('border-red-500', !isCustomValid);
+        } else {
+             customCountInput.classList.remove('border-green-500', 'border-red-500');
+        }
+    }
+
+    function handleCustomQuizStart() {
+        const customCountInput = document.getElementById('custom-question-count');
+        const count = parseInt(customCountInput.value, 10);
+        const { selectedModuleKey, selectedDifficulty } = currentQuizState;
+        let questions = allQuestions[selectedModuleKey] || [];
+        if (selectedDifficulty !== 'all') {
+            questions = questions.filter(q => q.difficulty === selectedDifficulty);
+        }
+        const availableCount = questions.length;
+
+        if (count > 0 && count <= availableCount) {
+            startQuiz(count);
+        } else {
+            if(audioInitialized) incorrectSynth.triggerAttackRelease('C2', '8n');
+            customCountInput.classList.add('border-red-500', 'animate-shake');
+            setTimeout(() => customCountInput.classList.remove('animate-shake'), 500);
+        }
+    }
+
+    // --- QUIZ START & CORE LOGIC ---
+    function startQuiz(numQuestions, isReview = false) {
+        let questionsForQuiz;
+        if (isReview) {
+            questionsForQuiz = numQuestions;
+        } else {
+            let availableQuestions = allQuestions[currentQuizState.selectedModuleKey];
+            if (currentQuizState.selectedDifficulty !== 'all') {
+                availableQuestions = availableQuestions.filter(q => q.difficulty === currentQuizState.selectedDifficulty);
+            }
+            questionsForQuiz = [...availableQuestions].sort(() => 0.5 - Math.random()).slice(0, numQuestions);
+        }
+        
+        if (questionsForQuiz.length === 0) return;
+
+        if (audioInitialized) synth.triggerAttackRelease('E4', '8n');
+        resetQuizState(questionsForQuiz, isReview);
+        const fromContainer = isReview ? containers.moduleSelect : containers.start;
+        switchView(fromContainer, containers.quiz);
+        startTimer();
         loadQuestion();
-    </script>
+    }
+
+    function startIncorrectReviewQuiz() {
+        const mistakes = loadMistakes();
+        let allMistakeQuestions = Object.values(mistakes).flat();
+        if (allMistakeQuestions.length > 0) {
+            startQuiz(allMistakeQuestions, true);
+        }
+    }
+    
+    function resetQuizState(questions, isReview) {
+        const { selectedModuleKey, selectedDifficulty } = currentQuizState;
+        currentQuizState = {
+            selectedModuleKey: isReview ? null : selectedModuleKey,
+            selectedDifficulty: isReview ? 'all' : selectedDifficulty,
+            questions: questions,
+            currentIndex: 0,
+            score: 0,
+            totalSeconds: 0,
+            results: [],
+            selectedAnswer: null,
+            quizStartTime: Date.now(),
+        };
+        clearInterval(timerInterval);
+        document.getElementById('timer').textContent = '00:00';
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            currentQuizState.totalSeconds++;
+            const minutes = Math.floor(currentQuizState.totalSeconds / 60).toString().padStart(2, '0');
+            const seconds = (currentQuizState.totalSeconds % 60).toString().padStart(2, '0');
+            document.getElementById('timer').textContent = `${minutes}:${seconds}`;
+        }, 1000);
+    }
+    
+    // --- IN-QUIZ FUNCTIONS ---
+    function loadQuestion() {
+        const { questions, currentIndex } = currentQuizState;
+        if (currentIndex >= questions.length) {
+            showResults();
+            return;
+        }
+        
+        const currentQuestion = questions[currentIndex];
+        
+        document.getElementById('quiz-controls').classList.remove('hidden');
+        document.getElementById('confidence-controls').classList.add('hidden');
+        document.getElementById('hint-container').classList.add('hidden');
+        document.getElementById('hint-container').textContent = '';
+        document.getElementById('feedback-container').classList.add('hidden');
+        document.getElementById('next-button').classList.add('hidden');
+        document.getElementById('hint-button').disabled = false;
+        
+        document.getElementById('question-counter').textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+        document.getElementById('question-text').textContent = currentQuestion.question;
+        document.getElementById('question-image-container').innerHTML = currentQuestion.image || '';
+
+        const optionsContainer = document.getElementById('options-container');
+        optionsContainer.innerHTML = '';
+        currentQuestion.options.forEach(option => {
+            const button = document.createElement('button');
+            button.innerHTML = option;
+            button.className = 'btn-base option-btn bg-slate-700 light:bg-slate-200 hover:bg-slate-600 light:hover:bg-slate-300 text-left p-4 rounded-lg text-text-primary';
+            button.onclick = () => selectAnswer(button, option);
+            optionsContainer.appendChild(button);
+        });
+        
+        document.getElementById('progress-bar-fill').style.width = `${(currentIndex / questions.length) * 100}%`;
+        currentQuizState.questionStartTime = Date.now();
+        currentQuizState.selectedAnswer = null;
+    }
+
+    function selectAnswer(button, option) {
+        if (audioInitialized) synth.triggerAttackRelease('C5', '16n');
+        currentQuizState.selectedAnswer = option;
+        document.querySelectorAll('#options-container .option-btn').forEach(btn => btn.classList.remove('selected'));
+        button.classList.add('selected');
+        document.getElementById('confidence-controls').classList.remove('hidden');
+    }
+
+    function showHint() {
+        if (audioInitialized) synth.triggerAttackRelease('E5', '8n');
+        const { questions, currentIndex } = currentQuizState;
+        const result = currentQuizState.results[currentIndex] || {};
+        result.usedHint = true;
+        currentQuizState.results[currentIndex] = result;
+        document.getElementById('hint-container').textContent = `Hint: ${questions[currentIndex].hint}`;
+        document.getElementById('hint-container').classList.remove('hidden');
+        document.getElementById('hint-button').disabled = true;
+    }
+
+    function submitAnswer(confidence) {
+        if (currentQuizState.selectedAnswer === null) return;
+
+        const { questions, currentIndex, selectedAnswer } = currentQuizState;
+        const currentQuestion = questions[currentIndex];
+        const isCorrect = selectedAnswer === currentQuestion.correctAnswer;
+        
+        if (isCorrect) {
+            if(audioInitialized) correctSynth.triggerAttackRelease(['C4', 'E4', 'G4'], '8n');
+            currentQuizState.score++;
+        } else {
+            if(audioInitialized) incorrectSynth.triggerAttackRelease('A2', '8n');
+        }
+        
+        const result = currentQuizState.results[currentIndex] || {};
+        currentQuizState.results[currentIndex] = {
+            ...currentQuestion,
+            ...result,
+            userAnswer: selectedAnswer,
+            correct: isCorrect,
+            time: (Date.now() - currentQuizState.questionStartTime) / 1000,
+            confidence: confidence,
+            originalIndex: currentIndex,
+            notes: ""
+        };
+        
+        showFeedback(isCorrect, currentQuestion, selectedAnswer);
+    }
+    
+    function showFeedback(isCorrect, currentQuestion, userAnswer) {
+        const feedbackContainer = document.getElementById('feedback-container');
+        
+        let ttsIconHTML = `<span class="ml-2"><svg class="w-6 h-6 inline-block tts-button text-slate-400 light:text-slate-500" data-explanation="${currentQuestion.explanation.replace(/"/g, '&quot;')}" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg></span>`;
+
+        let feedbackHTML = `
+            <div class="flex justify-between items-center"><h3 class="font-bold text-lg ${isCorrect ? 'text-green-400' : 'text-red-400'}">${isCorrect ? 'Correct!' : 'Incorrect!'}</h3></div>
+            <p class="text-text-secondary mt-2">${currentQuestion.explanation}${ttsIconHTML}</p>
+        `;
+        
+        if (currentQuestion.resourceLink) {
+            feedbackHTML += `<a href="${currentQuestion.resourceLink}" target="_blank" class="text-blue-400 hover:underline text-sm mt-2 inline-block">Learn more...</a>`;
+        }
+
+        feedbackHTML += `
+            <div class="mt-4">
+                <label for="question-notes-input" class="block text-sm font-medium text-text-secondary">Your Notes (Shortcut: /):</label>
+                <textarea id="question-notes-input" rows="3" class="mt-1 block w-full rounded-md bg-slate-900 light:bg-white border-slate-600 light:border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm text-text-primary p-2" placeholder="Type notes for this question..."></textarea>
+            </div>
+        `;
+        
+        feedbackContainer.innerHTML = feedbackHTML;
+        feedbackContainer.classList.remove('hidden');
+        
+        document.querySelectorAll('#options-container button').forEach(btn => {
+            btn.disabled = true;
+            btn.classList.remove('hover:bg-slate-600', 'light:hover:bg-slate-300', 'selected');
+            if (btn.textContent === currentQuestion.correctAnswer) {
+                btn.className += ' bg-green-700 border-green-500 text-white';
+            } else if (btn.textContent === userAnswer) {
+                btn.className += ' bg-red-700 border-red-500 text-white';
+            }
+        });
+        
+        document.getElementById('quiz-controls').classList.add('hidden');
+        const nextButton = document.getElementById('next-button');
+        nextButton.textContent = currentQuizState.currentIndex < currentQuizState.questions.length - 1 ? "Next Question → (Shift+Enter)" : "Show Results (Shift+Enter)";
+        nextButton.classList.remove('hidden');
+    }
+
+    function handleNextQuestion() {
+        const notesInput = document.getElementById('question-notes-input');
+        if (notesInput && currentQuizState.currentIndex < currentQuizState.questions.length) {
+            currentQuizState.results[currentQuizState.currentIndex].notes = notesInput.value;
+        }
+
+        if(audioInitialized) synth.triggerAttackRelease('C4', '8n');
+        currentQuizState.currentIndex++;
+        loadQuestion();
+    }
+
+    // --- RESULTS ---
+    function showResults() {
+        const notesInput = document.getElementById('question-notes-input');
+        const lastIndex = currentQuizState.questions.length - 1;
+        if (notesInput && currentQuizState.currentIndex === lastIndex + 1) {
+             currentQuizState.results[lastIndex].notes = notesInput.value;
+        }
+
+        clearInterval(timerInterval);
+        document.getElementById('progress-bar-fill').style.width = '100%';
+
+        const { score, questions, totalSeconds, results } = currentQuizState;
+        const numQuestions = questions.length;
+        
+        document.getElementById('score-text').textContent = `${score}/${numQuestions}`;
+        document.getElementById('total-time-text').textContent = `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
+        document.getElementById('avg-time-text').textContent = numQuestions > 0 ? `${(totalSeconds / numQuestions).toFixed(1)}s` : '0s';
+        
+        const confidentCorrect = results.filter(r => r.confidence === 'confident' && r.correct).length;
+        const totalConfident = results.filter(r => r.confidence === 'confident').length;
+        document.getElementById('confidence-text').textContent = totalConfident > 0 ? `${((confidentCorrect / totalConfident) * 100).toFixed(0)}%` : 'N/A';
+        
+        displayCategoryScores();
+        
+        const incorrectQuestions = results.filter(r => !r.correct);
+        document.getElementById('review-incorrect-button').classList.toggle('hidden', incorrectQuestions.length === 0);
+        const saveMistakesBtn = document.getElementById('save-mistakes-button');
+        saveMistakesBtn.classList.toggle('hidden', incorrectQuestions.length === 0 || !currentQuizState.selectedModuleKey);
+        saveMistakesBtn.textContent = "Study Mistakes Later";
+        saveMistakesBtn.disabled = false;
+        
+        renderChart();
+        if(!currentQuizState.isHistoryView) saveCurrentQuizToHistory();
+        switchView(containers.quiz, containers.results);
+    }
+    
+    function displayCategoryScores() {
+        const { results } = currentQuizState;
+        const categoryData = {};
+        results.forEach(r => {
+            if (!categoryData[r.category]) {
+                categoryData[r.category] = { correct: 0, total: 0 };
+            }
+            categoryData[r.category].total++;
+            if (r.correct) categoryData[r.category].correct++;
+        });
+
+        const container = document.getElementById('category-scores-container');
+        container.innerHTML = '';
+        Object.keys(categoryData).sort().forEach(category => {
+            const { correct, total } = categoryData[category];
+            const percentage = total > 0 ? (correct / total * 100).toFixed(0) : 0;
+            const color = percentage >= 75 ? 'bg-green-500' : percentage >= 50 ? 'bg-yellow-500' : 'bg-red-500';
+
+            const item = document.createElement('div');
+            item.innerHTML = `
+                <div class="flex justify-between items-center text-sm mb-1">
+                    <span>${category}</span>
+                    <span class="font-semibold">${correct}/${total}</span>
+                </div>
+                <div class="w-full bg-slate-600 light:bg-slate-300 rounded-full h-2.5">
+                    <div class="${color} h-2.5 rounded-full" style="width: ${percentage}%"></div>
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    // --- HISTORY MANAGEMENT ---
+    function displayHistory() {
+        const history = loadHistory();
+        const list = document.getElementById('history-list');
+        list.innerHTML = '';
+        if (history.length === 0) {
+            list.innerHTML = `<p class="text-text-secondary text-center">No quiz history found.</p>`;
+            return;
+        }
+        history.slice().reverse().forEach((quiz, index) => {
+            const originalIndex = history.length - 1 - index;
+            const item = document.createElement('div');
+            item.className = 'bg-slate-700 light:bg-slate-200 p-3 rounded-lg flex justify-between items-center';
+            item.innerHTML = `
+                <div>
+                    <p class="font-semibold">${quiz.moduleName}</p>
+                    <p class="text-sm text-text-secondary">${new Date(quiz.date).toLocaleString()} - Score: ${quiz.score}/${quiz.results.length}</p>
+                </div>
+                <button onclick="viewHistoryDetail(${originalIndex})" class="btn-base bg-blue-600 px-3 py-1 rounded-md text-sm text-white">View</button>
+            `;
+            list.appendChild(item);
+        });
+    }
+
+    function viewHistoryDetail(index) {
+        const history = loadHistory();
+        const quizRecord = history[index];
+        currentQuizState = {
+            ...quizRecord,
+            questions: quizRecord.results,
+            isHistoryView: true, 
+        };
+        // Temporarily create a quiz container for view switching
+        const tempQuizContainer = document.createElement('div');
+        tempQuizContainer.id = 'temp-quiz-container';
+        document.body.appendChild(tempQuizContainer);
+
+        switchView(containers.history, containers.results);
+        showResults();
+        
+        document.body.removeChild(tempQuizContainer);
+    }
+
+    function clearHistory() {
+        if (confirm("Are you sure you want to clear all quiz history and saved mistakes? This cannot be undone.")) {
+            localStorage.removeItem('quizHistory');
+            localStorage.removeItem('savedMistakes');
+            displayHistory();
+            checkMistakes();
+        }
+    }
+    
+    function saveCurrentQuizToHistory() {
+        if (!currentQuizState.selectedModuleKey) return; // Don't save "Study Mistakes" sessions
+        const history = loadHistory();
+        const { score, results, totalSeconds, quizStartTime, selectedModuleKey } = currentQuizState;
+        const moduleButton = document.querySelector(`button[onclick="selectModule('${selectedModuleKey}')"]`);
+        const moduleName = moduleButton ? `${moduleButton.childNodes[0].textContent}: ${moduleButton.querySelector('span').textContent}` : 'Review Quiz';
+
+        history.push({ score, totalSeconds, results, date: quizStartTime, moduleName, moduleKey: selectedModuleKey });
+        saveHistory(history);
+    }
+    
+    // --- MISTAKES (SPACED REPETITION) ---
+    function saveMistakesForLater() {
+        const incorrectQuestions = currentQuizState.results.filter(r => !r.correct);
+        if (incorrectQuestions.length === 0 || !currentQuizState.selectedModuleKey) return;
+
+        const mistakes = loadMistakes();
+        const moduleKey = currentQuizState.selectedModuleKey;
+        if (!mistakes[moduleKey]) mistakes[moduleKey] = [];
+        
+        incorrectQuestions.forEach(q => {
+            if (!mistakes[moduleKey].some(m => m.question === q.question)) {
+                const { question, options, correctAnswer, explanation, category, difficulty, hint, resourceLink, image } = q;
+                mistakes[moduleKey].push({ question, options, correctAnswer, explanation, category, difficulty, hint, resourceLink, image });
+            }
+        });
+        
+        saveMistakes(mistakes);
+        checkMistakes();
+        const saveBtn = document.getElementById('save-mistakes-button');
+        saveBtn.textContent = "Mistakes Saved!";
+        saveBtn.disabled = true;
+    }
+    
+    // --- REVIEW LOGIC ---
+    function startReviewingIncorrect() {
+        const incorrectResults = currentQuizState.results.filter(r => !r.correct);
+        if (incorrectResults.length === 0) return;
+        
+        currentQuizState.reviewIncorrectResults = incorrectResults;
+        currentQuizState.currentReviewIndex = 0;
+        showQuestionForReview(0);
+        switchView(containers.results, containers.review);
+    }
+
+    function handleReviewNavigation(direction) {
+        const newIndex = currentQuizState.currentReviewIndex + direction;
+        if (newIndex >= 0 && newIndex < currentQuizState.reviewIncorrectResults.length) {
+            currentQuizState.currentReviewIndex = newIndex;
+            showQuestionForReview(newIndex);
+        }
+    }
+
+    function showQuestionForReview(reviewIndex) {
+        const result = currentQuizState.reviewIncorrectResults[reviewIndex];
+
+        document.getElementById('review-question-text').textContent = `Q${result.originalIndex + 1}: ${result.question}`;
+        document.getElementById('review-question-category').textContent = `Category: ${result.category}`;
+        document.getElementById('review-question-image-container').innerHTML = result.image || '';
+
+        const reviewOptionsContainer = document.getElementById('review-options-container');
+        reviewOptionsContainer.innerHTML = '';
+        result.options.forEach(option => {
+            const p = document.createElement('p');
+            p.textContent = option;
+            let className = 'p-4 rounded-lg bg-slate-600 light:bg-slate-300 border border-transparent';
+            if (option === result.correctAnswer) {
+                className = 'p-4 rounded-lg bg-green-800/50 border border-green-500 text-white';
+            }
+            if (option === result.userAnswer && !result.correct) {
+                className = 'p-4 rounded-lg bg-red-800/50 border border-red-500 text-white';
+            }
+            p.className = className;
+            reviewOptionsContainer.appendChild(p);
+        });
+
+        document.getElementById('review-feedback-title').textContent = 'Incorrect Answer';
+        const ttsIconHTML = `<span class="ml-2"><svg class="w-6 h-6 inline-block tts-button text-slate-400 light:text-slate-500" data-explanation="${result.explanation.replace(/"/g, '&quot;')}" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg></span>`;
+        document.getElementById('review-feedback-explanation-wrapper').innerHTML = `<p>${result.explanation}${ttsIconHTML}</p>`;
+        
+        const reviewNotesContainer = document.getElementById('review-notes-container');
+        const reviewNotesText = document.getElementById('review-notes-text');
+        if (result.notes && result.notes.trim() !== "") {
+            reviewNotesText.textContent = result.notes;
+            reviewNotesContainer.classList.remove('hidden');
+        } else {
+            reviewNotesContainer.classList.add('hidden');
+        }
+        
+        document.getElementById('review-progress').textContent = `${reviewIndex + 1} / ${currentQuizState.reviewIncorrectResults.length}`;
+        document.getElementById('review-prev-button').disabled = reviewIndex === 0;
+        document.getElementById('review-next-button').disabled = reviewIndex === currentQuizState.reviewIncorrectResults.length - 1;
+    }
+
+    // --- CHARTING ---
+    const externalTooltipHandler = (context) => {
+        const { chart, tooltip } = context;
+        const tooltipEl = chart.canvas.parentNode.querySelector('#chart-tooltip');
+
+        if (tooltip.opacity === 0) {
+            tooltipEl.style.opacity = 0;
+            return;
+        }
+
+        const dataIndex = tooltip.dataPoints[0].dataIndex;
+        const result = currentQuizState.results[dataIndex];
+        if (!result) return;
+        
+        const status = result.correct ? 'Correct' : 'Incorrect';
+        const statusColor = result.correct ? 'text-green-400' : 'text-red-400';
+
+        tooltipEl.innerHTML = `
+            <div class="font-bold mb-2">Q${result.originalIndex + 1}: <span class="${statusColor}">${status}</span></div>
+            <p class="text-slate-300 text-xs mb-2">${result.question}</p>
+            <div class="text-xs space-y-1">
+                <p><span class="font-semibold text-slate-400">Your Answer:</span> ${result.userAnswer}</p>
+                <p><span class="font-semibold text-slate-400">Correct:</span> ${result.correctAnswer}</p>
+                <p><span class="font-semibold text-slate-400">Time:</span> ${result.time.toFixed(1)}s</p>
+                <p><span class="font-semibold text-slate-400">Confidence:</span> ${result.confidence}</p>
+            </div>
+        `;
+        
+        const { offsetLeft: positionX, offsetTop: positionY } = chart.canvas;
+        tooltipEl.style.opacity = 1;
+        tooltipEl.style.left = positionX + tooltip.caretX + 'px';
+        tooltipEl.style.top = positionY + tooltip.caretY + 'px';
+    };
+
+    function renderChart() {
+        const ctx = document.getElementById('performance-chart').getContext('2d');
+        if (performanceChart) performanceChart.destroy();
+        const isLight = document.documentElement.classList.contains('light');
+        const gridColor = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
+        const tickColor = isLight ? '#4b5563' : '#94a3b8';
+
+        performanceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: currentQuizState.results.map(r => `Q${r.originalIndex + 1}`),
+                datasets: [{
+                    label: 'Time Taken (s)',
+                    data: currentQuizState.results.map(r => r.time),
+                    borderColor: 'rgba(59, 130, 246, 0.7)',
+                    pointBackgroundColor: currentQuizState.results.map(r => r.correct ? 'rgb(34, 197, 94)' : 'rgb(239, 68, 68)'),
+                    pointBorderColor: isLight ? '#f9fafb' : '#fff',
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointStyle: currentQuizState.results.map(r => r.confidence === 'confident' ? 'circle' : 'rect'),
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                onHover: (event, chartElement) => {
+                    event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+                },
+                scales: { 
+                    y: { beginAtZero: true, grid: { color: gridColor }, ticks: {color: tickColor}}, 
+                    x: { grid: { color: gridColor }, ticks: {color: tickColor} } 
+                },
+                plugins: { 
+                    legend: { display: false },
+                    tooltip: { enabled: false, external: externalTooltipHandler } 
+                }
+            }
+        });
+    }
+
+    // --- PDF & AI (External Services) ---
+    function downloadPdfReport() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const { score, results, totalSeconds } = currentQuizState;
+        const moduleName = currentQuizState.moduleName || "Review Session";
+
+        // PAGE 1: SUMMARY & GRAPH
+        doc.setFontSize(20);
+        doc.text("Quiz Report Card", doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+        doc.setFontSize(12);
+        doc.text(moduleName, doc.internal.pageSize.getWidth() / 2, 28, { align: 'center' });
+        doc.addImage(performanceChart.toBase64Image(), 'PNG', 15, 40, 180, 90);
+
+        const summaryBody = [
+            ['Final Score', `${score}/${results.length} (${(results.length > 0 ? (score / results.length * 100) : 0).toFixed(1)}%)`],
+            ['Total Time', `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`],
+        ];
+        doc.autoTable({ startY: 140, head: [['Metric', 'Value']], body: summaryBody });
+
+        const categoryData = {};
+        results.forEach(r => {
+            if (!categoryData[r.category]) categoryData[r.category] = { correct: 0, total: 0 };
+            categoryData[r.category].total++;
+            if (r.correct) categoryData[r.category].correct++;
+        });
+        const categoryBody = Object.keys(categoryData).map(cat => [ cat, `${categoryData[cat].correct}/${categoryData[cat].total}` ]);
+        doc.autoTable({ startY: doc.autoTable.previous.finalY + 10, head: [['Category', 'Score']], body: categoryBody });
+
+        // PAGE 2: DETAILED NOTES
+        if(results.some(r => r.notes && r.notes.trim() !== '')) {
+            doc.addPage();
+            doc.setFontSize(16);
+            doc.text("Detailed Review & Your Notes", 14, 20);
+            const detailedBodyWithNotes = results.map(r => [ r.originalIndex + 1, r.question, r.correct ? 'Correct' : 'Incorrect', r.notes || '-' ]);
+            doc.autoTable({
+                startY: 30, head: [['#', 'Question', 'Result', 'Your Notes']], body: detailedBodyWithNotes,
+                theme: 'grid', styles: { fontSize: 9, cellPadding: 2, overflow: 'linebreak' },
+                headStyles: { fillColor: [40, 50, 60] },
+                columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 80 }, 2: { cellWidth: 20 }, 3: { cellWidth: 'auto' } }
+            });
+        }
+        doc.save(`Quiz-Report-${new Date().toISOString().slice(0,10)}.pdf`);
+    }
+    
+    // --- TTS Functionality ---
+    function speakExplanation(iconElement, explanation) {
+        if (!'speechSynthesis' in window) {
+            alert("Sorry, your browser doesn't support text-to-speech.");
+            return;
+        }
+        if (iconElement.classList.contains('loading') || iconElement.classList.contains('played')) return;
+
+        speechSynthesis.cancel();
+        iconElement.classList.add('loading');
+
+        const utterance = new SpeechSynthesisUtterance(explanation);
+        
+        let preferredVoice = speechVoices.find(voice => voice.lang.startsWith('en') && (voice.name.includes('Google') || voice.name.includes('Samantha') || voice.name.includes('Female')));
+        utterance.voice = preferredVoice || speechVoices.find(voice => voice.lang.startsWith('en'));
+        utterance.rate = 0.95;
+        utterance.pitch = 1.1;
+
+        utterance.onend = () => {
+            iconElement.classList.remove('loading');
+            iconElement.classList.add('played');
+        };
+        utterance.onerror = (e) => {
+            console.error('SpeechSynthesisUtterance.onerror', e);
+            iconElement.classList.remove('loading');
+        };
+        speechSynthesis.speak(utterance);
+    }
+
+    async function getAiAnalysis() {
+        const button = document.getElementById('get-ai-analysis-button');
+        const originalContent = button.innerHTML;
+        button.innerHTML = `<span class="flex items-center justify-center animate-pulse">Analyzing...</span>`;
+        button.disabled = true;
+
+        const { score, results } = currentQuizState;
+        const moduleName = currentQuizState.moduleName || "General Electronics Review";
+        
+        let prompt = `Act as an expert electronics tutor. A student just finished a quiz on "${moduleName}". Their performance is below.
+- Score: ${score}/${results.length}
+- Incorrect questions: ${results.filter(r => !r.correct).map(r => `\n  - Q: "${r.question}" (Topic: ${r.category}, Their guess: "${r.userAnswer}", Confident: ${r.confidence === 'confident'})`).join('') || 'None'}
+
+Provide a concise, encouraging analysis in markdown format.
+1. Start with an encouraging sentence.
+2. Identify 1-2 key weak areas based on incorrect answers and confidence levels.
+3. Provide 2 clear, actionable study recommendations with bullet points.`;
+        
+        try {
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            if (!response.ok) throw new Error(`API Error: ${response.status} ${response.statusText}`);
+            
+            const result = await response.json();
+            const analysisText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            
+            document.getElementById('ai-analysis-content').innerHTML = analysisText ? analysisText.replace(/\n/g, '<br>').replace(/\* /g, '&bull; ') : "Could not generate analysis.";
+        } catch (error) {
+            console.error('AI Analysis Error:', error);
+            document.getElementById('ai-analysis-content').textContent = "An error occurred while generating the analysis. Please check the console for details and try again later.";
+        } finally {
+            aiModal.classList.remove('hidden');
+            button.innerHTML = originalContent;
+            button.disabled = false;
+        }
+    }
+</script>
 </body>
 </html>
-
